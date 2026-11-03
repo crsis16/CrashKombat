@@ -1,0 +1,7 @@
+{
+  "name": "CrashKombat.Characters.PlayModeTests",
+  "rootNamespace": "CrashKombat.Characters.Tests",
+  "references": ["CrashKombat.Characters", "CrashKombat.CharacterSandbox", "Unity.InputSystem", "Unity.ugui"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

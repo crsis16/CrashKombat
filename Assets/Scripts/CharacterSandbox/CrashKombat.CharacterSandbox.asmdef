@@ -1,0 +1,6 @@
+{
+  "name": "CrashKombat.CharacterSandbox",
+  "rootNamespace": "CrashKombat.CharacterSandbox",
+  "references": ["CrashKombat.Characters", "Unity.InputSystem", "Unity.ugui"],
+  "autoReferenced": true
+}
