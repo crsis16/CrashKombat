@@ -287,6 +287,7 @@ MonoBehaviour:
   rightBoundary: {fileID: 1174459960}
   player1Spawn: {fileID: 963879222}
   player2Spawn: {fileID: 2029669229}
+  roundDuration: 90
 --- !u!4 &62093485
 Transform:
   m_ObjectHideFlags: 0
