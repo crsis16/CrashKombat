@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a67e474b0e875e46842bee9e3af58b6, type: 3}
+  m_Name: DefaultCharacterTuning
+  m_EditorClassIdentifier: 
+  moveSpeed: 3
+  longPressThreshold: 0.2
+  fullChargeTime: 1
+  pushStartup: 0.08
+  pushActive: 0.1
+  pushRecovery: 0.2
+  cancelRecovery: 0.08
+  dashMinDistance: 2
+  dashMaxDistance: 6
+  dashMinDuration: 0.25
+  dashMaxDuration: 0.5
+  dashRecovery: 0.2
+  dashBrakeDuration: 0.12
+  doubleTapWindow: 0.25
+  backstepDistance: 1.2
+  backstepDuration: 0.15
+  backstepRecovery: 0.15
+  backstepCooldown: 1
+  debugHitDuration: 0.25
+  debugUnbalancedDuration: 0.6
+  knockdownDuration: 1.2
+  pushReach: 0.9

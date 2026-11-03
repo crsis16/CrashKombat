@@ -1,0 +1,123 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CrashKombat.Characters
+{
+    public sealed class CharacterPoseView : MonoBehaviour
+    {
+        [SerializeField] private CharacterActor actor;
+        [SerializeField] private Transform visual;
+        [SerializeField] private Transform arrow;
+        [SerializeField] private Transform chargeBar;
+        [SerializeField] private Animator animator;
+        private SpriteRenderer spriteRenderer;
+        private Vector3 baseScale, basePosition;
+        private Quaternion baseRotation;
+        private readonly Dictionary<string, AnimationClip> clips = new Dictionary<string, AnimationClip>();
+        private readonly Dictionary<string, int> states = new Dictionary<string, int>();
+        public void Configure(CharacterActor owner, Transform shape, Transform facingArrow, Transform bar)
+        { actor = owner; visual = shape; arrow = facingArrow; chargeBar = bar; }
+        private void Start()
+        {
+            if (!visual) return;
+            baseScale = visual.localScale; basePosition = visual.localPosition; baseRotation = visual.localRotation;
+            spriteRenderer = visual.GetComponent<SpriteRenderer>();
+            if (!animator) animator = visual.GetComponent<Animator>();
+            if (!animator || !animator.runtimeAnimatorController) return;
+            // The simulation owns time, including pause, slow motion and debug single steps.
+            animator.speed = 0;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            foreach (var clip in animator.runtimeAnimatorController.animationClips)
+            {
+                clips[clip.name] = clip;
+                states[clip.name] = Animator.StringToHash("Base Layer." + clip.name);
+            }
+        }
+
+        public static string SelectAnimation(CharacterSnapshot snapshot)
+        {
+            switch (snapshot.State)
+            {
+                case CharacterState.Moving:
+                    int direction = snapshot.LeftHeld == snapshot.RightHeld ? 0 : snapshot.LeftHeld ? -1 : 1;
+                    return direction == 0 ? "Idle" : direction == snapshot.Facing ? "WalkForward" : "WalkBackward";
+                case CharacterState.Pushing: return "Push";
+                case CharacterState.Charging: return "Charge";
+                case CharacterState.Dashing: return "Dash";
+                case CharacterState.Backstepping: return "DodgeBack";
+                default: return "Idle";
+            }
+        }
+
+        private bool UpdateAnimation(CharacterSnapshot snapshot)
+        {
+            if (!animator || !animator.isActiveAndEnabled || !animator.runtimeAnimatorController) return false;
+            string name = "P" + snapshot.PlayerId + "_" + SelectAnimation(snapshot);
+            if (!clips.TryGetValue(name, out var clip) || !animator.HasState(0, states[name])) return false;
+            float elapsed = actor.Machine.StateElapsed;
+            float normalized;
+            switch (snapshot.State)
+            {
+                case CharacterState.Charging:
+                    normalized = Mathf.Min(snapshot.Charge01, 0.999999f); break;
+                case CharacterState.Pushing:
+                case CharacterState.Dashing:
+                case CharacterState.Backstepping:
+                    normalized = Mathf.Min(elapsed / Mathf.Max(0.001f, elapsed + snapshot.StateRemaining), 0.999999f); break;
+                default:
+                    normalized = Mathf.Repeat(elapsed / Mathf.Max(0.001f, clip.length), 1); break;
+            }
+            animator.speed = 0;
+            animator.Play(states[name], 0, normalized);
+            animator.Update(0);
+            return true;
+        }
+
+        private void LateUpdate()
+        {
+            if (!actor || actor.Machine == null || !visual) return;
+            var s = actor.Snapshot;
+            bool animated = UpdateAnimation(s);
+            Vector3 scale = baseScale; float angle = 0, shift = 0;
+            switch (s.State)
+            {
+                case CharacterState.AttackPending:
+                case CharacterState.Charging:
+                    if (!animated) { scale.y *= 1 - 0.25f * s.Charge01; scale.x *= 1 + 0.2f * s.Charge01; } break;
+                case CharacterState.Dashing: if (!animated) angle = -25 * s.Facing; break;
+                case CharacterState.Backstepping: if (!animated) angle = 18 * s.Facing; break;
+                case CharacterState.Pushing:
+                    if (!animated) { shift = s.AttackPhase == AttackPhase.Active ? 0.25f * s.Facing : 0; angle = -12 * s.Facing; } break;
+                case CharacterState.Hit: shift = -0.15f * s.Facing; angle = 20 * s.Facing; break;
+                case CharacterState.Unbalanced: angle = 25 * s.Facing + Mathf.Sin(actor.Machine.StateElapsed * 15) * 8; break;
+                case CharacterState.KnockedDown: angle = 90; break;
+                case CharacterState.Grappling: angle = -15 * s.Facing; scale.x *= 1.1f; break;
+            }
+            // Use one mirror operation; Player2 may already have Flip X enabled in its prefab.
+            if (spriteRenderer) { spriteRenderer.flipX = s.Facing < 0; scale.x = Mathf.Abs(scale.x); }
+            else scale.x *= s.Facing;
+            visual.localScale = scale;
+            visual.localRotation = baseRotation * Quaternion.Euler(0, 0, angle);
+            visual.localPosition = basePosition + new Vector3(shift, s.State == CharacterState.KnockedDown ? -0.2f : 0, 0);
+            if (arrow) arrow.localScale = new Vector3(s.Facing * 0.5f, 0.18f, 1);
+            if (chargeBar) chargeBar.localScale = new Vector3(Mathf.Max(0.01f, s.Charge01), 0.08f, 1);
+        }
+
+        private void OnDrawGizmos()
+        {
+            if (!actor || actor.Machine == null) return;
+            var s = actor.Snapshot;
+            Gizmos.color = Color.white; Gizmos.DrawWireCube(actor.Motor.Position, new Vector3(0.8f, 1.4f, 0));
+            Gizmos.color = Color.yellow;
+            var start = (Vector3)actor.Motor.Position;
+            Gizmos.DrawLine(start, start + Vector3.right * s.Facing * actor.Tuning.pushReach);
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawLine(start + Vector3.up * 0.1f, start + Vector3.up * 0.1f +
+                Vector3.right * s.Facing * Mathf.Lerp(actor.Tuning.dashMinDistance, actor.Tuning.dashMaxDistance, s.Charge01));
+            Gizmos.color = Color.magenta;
+            Gizmos.DrawLine(start - Vector3.up * 0.1f, start - Vector3.up * 0.1f -
+                Vector3.right * s.Facing * actor.Tuning.backstepDistance);
+        }
+    }
+}

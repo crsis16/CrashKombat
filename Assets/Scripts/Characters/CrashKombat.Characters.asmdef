@@ -1,0 +1,6 @@
+{
+  "name": "CrashKombat.Characters",
+  "rootNamespace": "CrashKombat.Characters",
+  "references": ["Unity.InputSystem", "Unity.ugui"],
+  "autoReferenced": true
+}

@@ -1,0 +1,8 @@
+{
+  "name": "CrashKombat.Characters.EditModeTests",
+  "rootNamespace": "CrashKombat.Characters.Tests",
+  "references": ["CrashKombat.Characters", "Unity.InputSystem"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

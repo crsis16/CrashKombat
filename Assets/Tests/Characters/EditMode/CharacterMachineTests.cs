@@ -1,0 +1,202 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace CrashKombat.Characters.Tests
+{
+    public class CharacterMachineTests
+    {
+        private CharacterTuning tuning;
+        private CharacterMachine machine;
+        private static CharacterInputEvent E(CharacterButton button, bool down, double time) => new CharacterInputEvent(button,down,time);
+        [SetUp] public void Setup() { tuning = ScriptableObject.CreateInstance<CharacterTuning>(); machine = new CharacterMachine(1,tuning,Vector2.zero); }
+        [TearDown] public void Teardown() => Object.DestroyImmediate(tuning);
+        private void Input(double now, params CharacterInputEvent[] events) => machine.Step(0,events,now);
+        private void Advance(float seconds) => machine.Step(seconds);
+        private void Charge(double start = 0) { Input(start,E(CharacterButton.Attack,true,start)); Advance(.3f); }
+        private void Dash(float charge)
+        { Input(0,E(CharacterButton.Attack,true,0)); Input(charge,E(CharacterButton.Right,true,charge)); }
+        private void Retreat(double start)
+        { Input(start+.1,E(CharacterButton.Left,true,start),E(CharacterButton.Left,false,start+.05),E(CharacterButton.Left,true,start+.1)); }
+
+        [Test] public void ShortTapHasOneAttackAndThreePhases()
+        {
+            int started=0,ended=0; machine.AttackStarted += _ => started++; machine.AttackEnded += _ => ended++;
+            Input(.1,E(CharacterButton.Attack,true,0),E(CharacterButton.Attack,false,.1));
+            Assert.AreEqual(CharacterState.Pushing,machine.State); Assert.AreEqual(AttackPhase.Startup,machine.Phase);
+            Advance(.09f); Assert.AreEqual(AttackPhase.Active,machine.Phase);
+            Advance(.1f); Assert.AreEqual(AttackPhase.Recovery,machine.Phase);
+            Advance(.2f); Assert.AreEqual(CharacterState.Idle,machine.State);
+            Assert.AreEqual(1,started); Assert.AreEqual(1,ended); Assert.AreEqual(0,machine.ActionId);
+        }
+        [Test] public void TapWhoseEdgesShareTimestampIsNotLost()
+        { Input(0,E(CharacterButton.Attack,true,0),E(CharacterButton.Attack,false,0)); Assert.AreEqual(CharacterState.Pushing,machine.State); }
+        [TestCase(.199,CharacterState.Pushing)]
+        [TestCase(.2,CharacterState.Recovering)]
+        [TestCase(1.2,CharacterState.Recovering)]
+        public void ReleaseAtThresholdCancels(double release, CharacterState expected)
+        { Input(release,E(CharacterButton.Attack,true,0),E(CharacterButton.Attack,false,release)); Assert.AreEqual(expected,machine.State); }
+        [Test] public void AttackImmediatelyStopsMovementAndWinsSameTimeDirection()
+        {
+            Input(0,E(CharacterButton.Right,true,0),E(CharacterButton.Attack,true,0)); Advance(.1f);
+            Assert.AreEqual(Vector2.zero,machine.Position); Assert.AreEqual(CharacterState.AttackPending,machine.State);
+            Advance(2); Assert.AreEqual(CharacterState.Charging,machine.State); Assert.AreEqual(1,machine.Charge01);
+        }
+        [Test] public void HeldForwardMustBeReleasedAndPressedAgain()
+        {
+            Input(0,E(CharacterButton.Right,true,0),E(CharacterButton.Attack,true,0)); Advance(.4f);
+            Assert.AreEqual(CharacterState.Charging,machine.State);
+            Input(.5,E(CharacterButton.Right,false,.45),E(CharacterButton.Right,true,.5));
+            Assert.AreEqual(CharacterState.Dashing,machine.State); Assert.AreEqual(.5f,machine.AttackStrength,.0001);
+        }
+        [Test] public void ReleaseWinsOverSimultaneousDash()
+        {
+            Charge(); Input(.4,E(CharacterButton.Right,true,.4),E(CharacterButton.Attack,false,.4));
+            Assert.AreEqual(CharacterState.Recovering,machine.State); Assert.AreEqual(0,machine.ActionId);
+        }
+        [Test] public void BothDirectionsAreNeutralAndSuppressDashAndRetreat()
+        {
+            Input(0,E(CharacterButton.Left,true,0),E(CharacterButton.Right,true,0)); Advance(.1f);
+            Assert.AreEqual(0,machine.Position.x); Assert.AreEqual(CharacterState.Idle,machine.State);
+            Input(.2,E(CharacterButton.Attack,true,.2)); Advance(.3f);
+            Input(.6,E(CharacterButton.Left,false,.5),E(CharacterButton.Left,true,.6));
+            Assert.AreEqual(CharacterState.Charging,machine.State);
+        }
+        [TestCase(.2f,2.8f)] [TestCase(1f,6f)]
+        public void DashDistanceIsIndependentOfStepSize(float charge, float expected)
+        {
+            foreach (float step in new[]{.01f,.02f,.05f})
+            {
+                machine = new CharacterMachine(1,tuning,Vector2.zero); Dash(charge);
+                Input(charge+.01,E(CharacterButton.Right,false,charge+.01),E(CharacterButton.Attack,false,charge+.01));
+                for(int i=0;i<100;i++) Advance(step);
+                Assert.AreEqual(expected,machine.Position.x,.0001f); Assert.AreEqual(CharacterState.Idle,machine.State);
+            }
+        }
+        [Test] public void DashAbortBrakesWithoutReversingOrCreatingRetreatTap()
+        {
+            Dash(1); Advance(.1f);
+            Input(1.1,E(CharacterButton.Right,false,1.1),E(CharacterButton.Left,true,1.1));
+            Assert.AreEqual(CharacterState.Recovering,machine.State); float before=machine.Position.x;
+            Input(1.15,E(CharacterButton.Left,false,1.15)); Advance(.4f);
+            Assert.AreEqual(before + 12*.12f/2,machine.Position.x,.0001f);
+            Input(1.2,E(CharacterButton.Left,true,1.2));
+            Assert.AreEqual(CharacterState.Moving,machine.State); Assert.AreEqual(0,machine.BackstepCooldown);
+        }
+        [TestCase(.25,true)] [TestCase(.251,false)]
+        public void DoubleTapWindowUsesEventTimes(double interval,bool accepted)
+        {
+            Input(interval,E(CharacterButton.Left,true,0),E(CharacterButton.Left,false,.01),E(CharacterButton.Left,true,interval));
+            Assert.AreEqual(accepted ? CharacterState.Backstepping : CharacterState.Moving,machine.State);
+        }
+        [Test] public void HoldingBackDoesNotRepeatRetreat()
+        { Input(0,E(CharacterButton.Left,true,0)); Advance(2); Assert.AreEqual(CharacterState.Moving,machine.State); Assert.AreEqual(0,machine.BackstepCooldown); }
+        [Test] public void RetreatCancelsChargeAndReleaseDoesNotPush()
+        {
+            Charge(); Retreat(.31); Assert.AreEqual(CharacterState.Backstepping,machine.State);
+            Input(.5,E(CharacterButton.Attack,false,.5),E(CharacterButton.Left,false,.5)); Advance(.5f);
+            Assert.AreEqual(CharacterState.Idle,machine.State); Assert.AreEqual(0,machine.ActionId);
+            Assert.AreEqual(-1.2f,machine.Position.x,.0001f);
+        }
+        [Test] public void CooldownDoubleTapOnlyMovesNormally()
+        {
+            Retreat(0); Input(.12,E(CharacterButton.Left,false,.12)); Advance(.31f);
+            Retreat(.5); Assert.AreEqual(CharacterState.Moving,machine.State);
+            Assert.Greater(machine.BackstepCooldown,0);
+        }
+        [Test] public void CooldownDoubleTapDoesNotMoveWhileCharging()
+        {
+            Retreat(0); Input(.12,E(CharacterButton.Left,false,.12)); Advance(.31f);
+            Charge(.4); float x=machine.Position.x; Retreat(.71); Advance(.02f);
+            Assert.AreEqual(CharacterState.Charging,machine.State); Assert.AreEqual(x,machine.Position.x);
+        }
+        [Test] public void HitCancelsChargeAndLateReleaseCannotPush()
+        {
+            Charge(); machine.ApplyReaction(CharacterState.Hit,Vector2.left,.25f);
+            Input(.4,E(CharacterButton.Attack,false,.4)); Advance(.3f);
+            Assert.AreEqual(CharacterState.Idle,machine.State); Assert.AreEqual(-1,machine.Position.x,.0001f);
+            Assert.AreEqual(0,machine.ActionId);
+        }
+        [Test] public void AttackDuringRecoveryIsNotBuffered()
+        {
+            machine.ApplyReaction(CharacterState.Hit,Vector2.zero,.25f);
+            Input(.1,E(CharacterButton.Attack,true,.1)); Advance(.3f);
+            Input(.5,E(CharacterButton.Attack,false,.5)); Assert.AreEqual(CharacterState.Idle,machine.State);
+        }
+        [Test] public void KnockdownAutomaticallyRecoversWithoutDefeat()
+        {
+            machine.ApplyReaction(CharacterState.KnockedDown,Vector2.zero,1.2f); Advance(1);
+            Assert.AreEqual(CharacterState.KnockedDown,machine.State); Advance(.21f);
+            Assert.AreEqual(CharacterState.Idle,machine.State); Assert.IsTrue(machine.ControlsEnabled);
+        }
+        [Test] public void GrappleRequiresReleaseThenNewPressAndDoesNotMoveNormally()
+        {
+            Charge(); machine.EnterGrapple(); int count=0; machine.GrappleAttackPressed += _=>count++;
+            Input(.5,E(CharacterButton.Attack,true,.5)); Advance(.2f); Assert.AreEqual(0,count);
+            Input(.8,E(CharacterButton.Attack,false,.7),E(CharacterButton.Attack,true,.8));
+            Input(1,E(CharacterButton.Attack,false,1),E(CharacterButton.Right,true,1)); Advance(.2f);
+            Assert.AreEqual(1,count); Assert.AreEqual(CharacterState.Grappling,machine.State); Assert.AreEqual(Vector2.zero,machine.Position);
+            machine.QueueGrappleMotion(Vector2.right*.3f); Advance(.02f); Advance(.02f); Assert.AreEqual(.3f,machine.Position.x,.0001f);
+        }
+        [Test] public void GrappleRetreatWaitsForApprovalAndConsumesCooldownOnlyOnSuccess()
+        {
+            machine.EnterGrapple(); int requested=0; machine.GrappleBackstepRequested += ()=>requested++;
+            Retreat(0); Assert.AreEqual(1,requested); Assert.AreEqual(CharacterState.Grappling,machine.State); Assert.AreEqual(0,machine.BackstepCooldown);
+            machine.ResolveGrappleBackstep(true); Assert.AreEqual(CharacterState.Backstepping,machine.State); Assert.Greater(machine.BackstepCooldown,0);
+        }
+        [Test] public void PendingGrappleRequestCannotEscapeAfterReaction()
+        {
+            machine.EnterGrapple(); Retreat(0); machine.ApplyReaction(CharacterState.Hit,Vector2.zero,.2f);
+            machine.ResolveGrappleBackstep(true); Assert.AreEqual(CharacterState.Hit,machine.State);
+        }
+        [Test] public void ResetClearsCooldownLocksAndResidualMotion()
+        {
+            Retreat(0); machine.SetControlsEnabled(false); machine.Reset(new Vector2(4,0)); Advance(1);
+            Assert.AreEqual(new Vector2(4,0),machine.Position); Assert.AreEqual(0,machine.BackstepCooldown);
+            Assert.IsTrue(machine.ControlsEnabled); Assert.IsFalse(machine.LeftHeld); Assert.AreEqual(1,machine.Facing);
+        }
+
+        [TestCase(1,1)] [TestCase(2,-1)]
+        public void AssignedFacingSurvivesPositionChangesAndReset(int playerId, int facing)
+        {
+            machine = new CharacterMachine(playerId,tuning,new Vector2(-3*facing,0));
+            Assert.AreEqual(facing,machine.Facing);
+            machine.CommitPosition(new Vector2(10*facing,0));
+            Advance(.02f);
+            Assert.AreEqual(facing,machine.Facing);
+            machine.Reset(new Vector2(4*facing,0));
+            Assert.AreEqual(facing,machine.Facing);
+        }
+
+        [Test] public void ResetWhileIdleRestartsStateClock()
+        {
+            Advance(.4f);
+            Assert.Greater(machine.StateElapsed,0);
+            machine.Reset(Vector2.zero);
+            Assert.AreEqual(0,machine.StateElapsed);
+        }
+
+        [TestCase(1,CharacterButton.Right,1)] [TestCase(2,CharacterButton.Left,-1)]
+        public void ChargedDashUsesAssignedForwardDirection(int playerId, CharacterButton forward, int facing)
+        {
+            machine = new CharacterMachine(playerId,tuning,new Vector2(10*facing,0));
+            float start = machine.Position.x;
+            Input(0,E(CharacterButton.Attack,true,0));
+            Input(1,E(forward,true,1));
+            Assert.AreEqual(CharacterState.Dashing,machine.State);
+            Advance(.1f);
+            Assert.Greater((machine.Position.x-start)*facing,0);
+        }
+
+        [TestCase(1,CharacterButton.Left,1)] [TestCase(2,CharacterButton.Right,-1)]
+        public void DoubleTapUsesAssignedBackwardDirection(int playerId, CharacterButton backward, int facing)
+        {
+            machine = new CharacterMachine(playerId,tuning,new Vector2(10*facing,0));
+            float start = machine.Position.x;
+            Input(.1,E(backward,true,0),E(backward,false,.05),E(backward,true,.1));
+            Assert.AreEqual(CharacterState.Backstepping,machine.State);
+            Advance(.1f);
+            Assert.Less((machine.Position.x-start)*facing,0);
+        }
+    }
+}

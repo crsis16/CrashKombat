@@ -1,0 +1,7 @@
+{
+  "name": "CrashKombat.Characters.Editor",
+  "rootNamespace": "CrashKombat.Characters.Editor",
+  "references": ["CrashKombat.Characters", "CrashKombat.CharacterSandbox", "Unity.InputSystem", "UnityEditor.TestRunner"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}
