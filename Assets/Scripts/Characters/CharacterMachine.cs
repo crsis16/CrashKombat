@@ -166,14 +166,12 @@ namespace CrashKombat.Characters
             if (charging && attackUp)
             {
                 if (time - attackDownAt < tuning.longPressThreshold - 0.000001) BeginPush();
-                else { ChangeState(CharacterState.Recovering, tuning.cancelRecovery); ClearTaps(); }
+                else
+                {
+                    float charge = Mathf.Clamp01((float)(time - attackDownAt) / tuning.fullChargeTime);
+                    BeginDash(charge);
+                }
                 return;
-            }
-            if (charging && AttackHeld && directionDown && direction == Facing &&
-                time - attackDownAt >= tuning.longPressThreshold - 0.000001)
-            {
-                float charge = Mathf.Clamp01((float)(time - attackDownAt) / tuning.fullChargeTime);
-                BeginDash(charge); return;
             }
             if (!charging && directionDown)
             {
@@ -325,6 +323,15 @@ namespace CrashKombat.Characters
         {
             if (State != CharacterState.Grappling) return;
             ClearInput(); grappleMotion = Vector2.zero; ChangeState(CharacterState.Idle);
+        }
+
+        public void SynchronizeMovement(bool leftHeld, bool rightHeld)
+        {
+            if (!ControlsEnabled || State != CharacterState.Idle && State != CharacterState.Moving) return;
+            LeftHeld = leftHeld;
+            RightHeld = rightHeld;
+            if (LeftHeld && RightHeld) ClearTaps();
+            ChangeState(MoveDirection == 0 ? CharacterState.Idle : CharacterState.Moving);
         }
 
         public void QueueGrappleMotion(Vector2 displacement)

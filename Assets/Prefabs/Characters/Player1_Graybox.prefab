@@ -279,7 +279,7 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 0.8, y: 1.4}
+  m_Size: {x: 1, y: 1.4}
   m_EdgeRadius: 0
 --- !u!114 &1043529893631250198
 MonoBehaviour:
@@ -308,7 +308,7 @@ MonoBehaviour:
   playerId: 1
   tuning: {fileID: 11400000, guid: 849086c1b9ffef04e8131d8ba7a5a275, type: 2}
   controls: {fileID: -944628639613478452, guid: 040978cdd81788341a6de1aaf93235cd, type: 3}
-  spawn: {x: -3, y: 2.3}
+  spawn: {x: -3, y: 1.4}
 --- !u!114 &2512997802279113117
 MonoBehaviour:
   m_ObjectHideFlags: 0

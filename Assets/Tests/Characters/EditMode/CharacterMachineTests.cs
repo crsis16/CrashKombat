@@ -15,7 +15,7 @@ namespace CrashKombat.Characters.Tests
         private void Advance(float seconds) => machine.Step(seconds);
         private void Charge(double start = 0) { Input(start,E(CharacterButton.Attack,true,start)); Advance(.3f); }
         private void Dash(float charge)
-        { Input(0,E(CharacterButton.Attack,true,0)); Input(charge,E(CharacterButton.Right,true,charge)); }
+        { Input(0,E(CharacterButton.Attack,true,0)); Input(charge,E(CharacterButton.Attack,false,charge)); }
         private void Retreat(double start)
         { Input(start+.1,E(CharacterButton.Left,true,start),E(CharacterButton.Left,false,start+.05),E(CharacterButton.Left,true,start+.1)); }
 
@@ -32,9 +32,9 @@ namespace CrashKombat.Characters.Tests
         [Test] public void TapWhoseEdgesShareTimestampIsNotLost()
         { Input(0,E(CharacterButton.Attack,true,0),E(CharacterButton.Attack,false,0)); Assert.AreEqual(CharacterState.Pushing,machine.State); }
         [TestCase(.199,CharacterState.Pushing)]
-        [TestCase(.2,CharacterState.Recovering)]
-        [TestCase(1.2,CharacterState.Recovering)]
-        public void ReleaseAtThresholdCancels(double release, CharacterState expected)
+        [TestCase(.2,CharacterState.Dashing)]
+        [TestCase(1.2,CharacterState.Dashing)]
+        public void ShortReleasePushesAndLongReleaseDashes(double release, CharacterState expected)
         { Input(release,E(CharacterButton.Attack,true,0),E(CharacterButton.Attack,false,release)); Assert.AreEqual(expected,machine.State); }
         [Test] public void AttackImmediatelyStopsMovementAndWinsSameTimeDirection()
         {
@@ -42,17 +42,38 @@ namespace CrashKombat.Characters.Tests
             Assert.AreEqual(Vector2.zero,machine.Position); Assert.AreEqual(CharacterState.AttackPending,machine.State);
             Advance(2); Assert.AreEqual(CharacterState.Charging,machine.State); Assert.AreEqual(1,machine.Charge01);
         }
-        [Test] public void HeldForwardMustBeReleasedAndPressedAgain()
+        [Test] public void GrappleExitCanResumeMovementThatRemainsHeld()
+        {
+            machine.Step(0,new[]{E(CharacterButton.Right,true,0)},0);
+            machine.EnterGrapple();
+            machine.ExitGrapple();
+            machine.SynchronizeMovement(false,true);
+            machine.Step(.1f);
+
+            Assert.AreEqual(CharacterState.Moving,machine.State);
+            Assert.Greater(machine.Position.x,0f);
+        }
+        [Test] public void OrdinaryHitUsesSmallLaunchAnimationInsteadOfDown()
+        {
+            machine.ApplyReaction(CharacterState.Hit,Vector2.zero,.25f);
+            Assert.AreEqual("SmallLaunch",CharacterPoseView.SelectAnimation(new CharacterSnapshot(machine)));
+        }
+        [Test] public void BigLaunchAnimationRequiresKnockedDownState()
+        {
+            machine.ApplyReaction(CharacterState.KnockedDown,Vector2.zero,1.2f);
+            Assert.AreEqual("BigLaunch",CharacterPoseView.SelectAnimation(new CharacterSnapshot(machine)));
+        }
+        [Test] public void LongAttackReleaseDashesWithoutForwardPress()
         {
             Input(0,E(CharacterButton.Right,true,0),E(CharacterButton.Attack,true,0)); Advance(.4f);
             Assert.AreEqual(CharacterState.Charging,machine.State);
-            Input(.5,E(CharacterButton.Right,false,.45),E(CharacterButton.Right,true,.5));
+            Input(.5,E(CharacterButton.Attack,false,.5));
             Assert.AreEqual(CharacterState.Dashing,machine.State); Assert.AreEqual(.5f,machine.AttackStrength,.0001);
         }
-        [Test] public void ReleaseWinsOverSimultaneousDash()
+        [Test] public void ForwardPressAndAttackReleaseStillDash()
         {
             Charge(); Input(.4,E(CharacterButton.Right,true,.4),E(CharacterButton.Attack,false,.4));
-            Assert.AreEqual(CharacterState.Recovering,machine.State); Assert.AreEqual(0,machine.ActionId);
+            Assert.AreEqual(CharacterState.Dashing,machine.State); Assert.AreNotEqual(0,machine.ActionId);
         }
         [Test] public void BothDirectionsAreNeutralAndSuppressDashAndRetreat()
         {
@@ -182,7 +203,7 @@ namespace CrashKombat.Characters.Tests
             machine = new CharacterMachine(playerId,tuning,new Vector2(10*facing,0));
             float start = machine.Position.x;
             Input(0,E(CharacterButton.Attack,true,0));
-            Input(1,E(forward,true,1));
+            Input(1,E(CharacterButton.Attack,false,1));
             Assert.AreEqual(CharacterState.Dashing,machine.State);
             Advance(.1f);
             Assert.Greater((machine.Position.x-start)*facing,0);

@@ -57,10 +57,10 @@ namespace CrashKombat.Characters.Editor
                 var go = new GameObject("Player " + (i+1),typeof(Rigidbody2D),typeof(BoxCollider2D),typeof(CharacterMotor),typeof(CharacterActor));
                 go.transform.position = new Vector3(i == 0 ? -3 : 3,1.4f,0);
                 var body = go.GetComponent<Rigidbody2D>(); body.bodyType = RigidbodyType2D.Kinematic; body.gravityScale = 0; body.freezeRotation = true;
-                var collider = go.GetComponent<BoxCollider2D>(); collider.size = new Vector2(.8f,1.4f); collider.isTrigger = true;
+                var collider = go.GetComponent<BoxCollider2D>(); collider.size = new Vector2(1f,1.4f); collider.isTrigger = true;
                 var actor = go.GetComponent<CharacterActor>(); actor.Configure(i+1,tuning,controls); actors[i] = actor;
                 var color = i == 0 ? new Color(.25f,.85f,.95f) : new Color(1,.6f,.32f);
-                var visual = Shape("Pose",go.transform,square,Vector2.zero,new Vector2(.8f,1.4f),color,1);
+                var visual = Shape("Pose",go.transform,square,Vector2.zero,new Vector2(1f,1.4f),color,1);
                 Shape("Face",visual,square,new Vector2(.21f,.24f),new Vector2(.14f,.12f),new Color(.06f,.1f,.15f),2);
                 var arrow = Shape("Facing",go.transform,arrowSprite,new Vector2(0,1.12f),new Vector2(.5f,.18f),color,2);
                 var bar = Shape("Charge",go.transform,square,new Vector2(0,.88f),new Vector2(.01f,.08f),Color.yellow,2);

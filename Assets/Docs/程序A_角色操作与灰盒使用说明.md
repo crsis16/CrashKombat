@@ -6,7 +6,7 @@
 
 打开 `Assets/Scenes/CharacterSandbox_A.unity`，或菜单 **Tools → CrashKombat → Open Character Sandbox A**，点击 Play，并将焦点放在 Game 视图。失焦会自动暂停，可用 **Pause / Resume** 恢复。
 
-灰盒验证角色操作和外部状态执行。双方可以穿过，不执行正式命中、身体阻挡、平衡条或比赛胜负。调试按钮模拟程序 B 的结果。场景采用纯色背景，移除参考地面、网格、刻度和操作说明，只保留角色、辅助线、两个玩家调试面板及 Event trace；移动出镜后使用 Reset。
+灰盒验证角色操作和 B 战斗规则。双人固定步会统一执行身体阻挡、攻击命中、平衡条、受击保护、危险恢复与角力；不包含场地边界、出界胜负、计时、比分和道具。Hit / Stagger / Down 按钮仍可单独注入表现状态。场景采用纯色背景，移除参考地面、网格、刻度和操作说明，只保留角色、辅助线、两个玩家调试面板及 Event trace；移动出镜后使用 Reset。
 
 ## 操作
 
@@ -20,7 +20,7 @@
 
 - 短按攻击后松开：推手，有前摇、有效期和收势，没有额外推手冷却。
 - 攻击按下立即停止普通移动；达到 0.2 秒进入蓄力，按下起 1 秒蓄满。
-- 蓄力中松开：取消。保持攻击按住，新按前进：冲撞。先前一直按住前进不会自动释放。
+- 短按后松开：推手；按住达到长按阈值后松开：按蓄力程度发动冲撞。D/← 只负责前进，不参与冲撞释放。
 - 冲撞中松开攻击不会再发动动作；新按反向键中止并制动，不能反向冲撞。
 - 双击后退触发撤步，无无敌、无减伤。蓄力中可以直接撤步取消；冷却中则保持蓄力。
 - 左右同时按住时方向为零，不发动方向动作。
@@ -29,7 +29,7 @@
 
 ### 输入冲突约定
 
-回合重置／控制锁定／外部状态优先于主动操作。初次攻击按下优先于同一时间的方向按下。蓄力中可用撤步优先于普通动作；攻击松开与前进按下同一时间发生时取消蓄力。冲撞中止的按下不计入撤步，收势期间没有攻击或双击预输入缓存。
+回合重置／控制锁定／外部状态优先于主动操作。初次攻击按下优先于同一时间的方向按下。蓄力中可用撤步优先于普通动作；蓄力键松开按已蓄时长结算短推手或冲撞。冲撞中止的按下不计入撤步，收势期间没有攻击或双击预输入缓存。
 
 ## 调试面板
 
@@ -55,11 +55,13 @@
 
 `CharacterInputSource` 为每个玩家创建独立输入资产实例，只启用对应 Action Map。事件按回调顺序入队，携带按钮、按下／松开及 Input System 时间；固定步消费一次。禁用产生的 canceled 不作为主动松手。
 
-`CharacterWorld` 是 A 灰盒的时钟驱动器：Dynamic Update 之后以 0.02 秒固定步推进，使用独立 accumulator，暂停和慢放不改全局 Time.timeScale。长时间卡顿时每帧最多计入 0.1 秒真实时间，避免调试恢复时角色瞬移。
+`CharacterWorld` 以 0.02 秒固定步驱动模拟：先推进双方输入与动作，再由 `CombatCoordinator` 统一裁决双方候选位置、接触和攻击，最后提交两边位置。使用独立 accumulator，暂停和慢放不改全局 Time.timeScale。长时间卡顿时每帧最多计入 0.1 秒真实时间，避免调试恢复时角色瞬移。
 
 ### 程序 B 接入
 
-通过 `CharacterActor.Snapshot` 读取玩家、状态、位置、面向、动作编号、攻击阶段、蓄力比例、冲撞强度、冷却和输入。通过 `Machine.AttackStarted / AttackEnded` 订阅攻击生命周期；使用 `(PlayerId, ActionId)` 去重命中。动作编号在重置后仍递增，避免旧结算命中新动作。动作结束后编号为 0，非攻击状态下不要使用强度判定命中。
+`Assets/Scripts/Characters/Combat` 包含从 Bpart 集成的 `BCombatResolver`、`BCombatConfig` 和 `CombatCoordinator`。协调器把角色快照映射为 B 战斗状态，并在同一固定步中处理身体接触、W 攻击、角力、平衡变化和事件回写。可在 Character World 的 `Combat Config` 指定配置；未指定时使用 BCombatConfig 默认值。玩家面板显示平衡值、危险状态和剩余受击保护。
+
+通过 `CharacterActor.Snapshot` 读取玩家、状态、位置、面向、动作编号、攻击阶段、蓄力比例、冲撞强度、冷却和输入。攻击仍使用 `(PlayerId, ActionId)` 去重；动作结束后编号为 0，非攻击状态下不要使用强度判定命中。B 的规则测试位于 `Assets/Tests/Characters/EditMode/CombatResolverTests.cs`。
 
 ```csharp
 actor.ApplyReaction(CharacterState.Hit, displacement, duration);
@@ -78,7 +80,7 @@ actor.ExitGrapple();
 
 `CharacterMotor.Constraint` 接受 `ICharacterMotionConstraint`，提供从当前位置到提议位置的修正。当前 BoxCollider2D 是固定大小 Trigger，Rigidbody2D 为 Kinematic；B 应通过约束或统一协调器实现阻挡，不能仅依赖物理刚体自动阻挡。
 
-**调用时序：**B 在角色步进前统一读取双方快照并提交结果；互撞与同时撤步必须先收集双方数据再裁决。当前 A 的逐角色驱动不保证双方碰撞结算对称，B 接入正式对战时应接管双人移动提议和统一约束阶段。禁止两套驱动器同时推进同一角色。
+**调用时序：**双方动作先分别生成候选位置，B 再从同一批候选快照统一结算，最后一起提交位置。D 前移发生身体接触时，单方前移会推开对手、双方同时前移进入角力；相近强度的双 W 冲撞也进入角力。角力中一方赢得按键比拼后会推开对手，但角力和平衡增长会持续到双方身体实际分离；分离后本轮结束，再次接触可进入新一轮并重新统计按键。角力状态退出时会同步仍按住的方向键。场地边界、出界判负、比赛流程仍由程序 C 实现。不要另挂第二个驱动器重复推进角色。
 
 ### 程序 C 接入
 
@@ -94,7 +96,9 @@ world.SetPaused(false);
 
 ### 表现接入
 
-两个玩家的 `Pose` 节点均挂载 SpriteRenderer 和 Animator，分别使用 `Player 1.controller` / `Player 2.controller`。`CharacterPoseView` 按逻辑状态选择各自的 `P1_` / `P2_` 动画：Idle、WalkForward、WalkBackward、Push、Charge、Dash、DodgeBack；按下攻击等待短按／长按判定时保持待机，蓄力取消或动作结束后回到待机。走路前后以玩家固定面向判断。
+两个玩家的 `Pose` 节点均挂载 SpriteRenderer 和 Animator，分别使用 `Player 1.controller` / `Player 2.controller`。`CharacterPoseView` 按逻辑状态选择各自的 `P1_` / `P2_` 动画：Idle、WalkForward、WalkBackward、Push、Charge、Dash、DodgeBack、Hit、Unbalanced、Down、Grapple；按下攻击等待短按／长按判定时保持待机，蓄力取消或动作结束后回到待机。走路前后以玩家固定面向判断。
+
+角色逐帧素材位于 `Assets/Art/Animations/Frames/Player1` 与 `Player2`，按动作分类保存；`Tools > CrashKombat > Import Character Action Frames` 会校验像素精灵导入参数、重建动作动画片段并同步到两个 Animator Controller。当前逻辑状态直接使用待机、前进、后退、推手、蓄力、冲撞、撤步、受击、失衡、倒地和角力动作；其余击飞、角力进出、扑空、胜利等片段也已生成并加入控制器，可供后续对局/表现逻辑调用。帧图为 512x512 透明 PNG，采用 Point Filter、无压缩和 365 PPU。
 
 待机与走路循环，推手、冲撞、撤步在逻辑动作时长内完整播放一次，蓄力帧跟随 Charge01，蓄满停在末帧。动画采样使用逻辑状态时间，因此暂停、慢放和单步与逻辑同步，不依赖动画事件触发命中。玩家二统一由 SpriteRenderer.flipX 镜像；正常动作使用图集原始姿势，受击、失衡、倒地和角力暂时保留灰盒姿态反馈。Pose 的基础局部位置、旋转和大小会保留。
 
@@ -108,7 +112,7 @@ world.SetPaused(false);
 | 长按 / 满蓄力 | 0.2 / 1 秒 |
 | 推手前摇 / 有效 / 收势 | 0.08 / 0.10 / 0.20 秒 |
 | 取消恢复 | 0.08 秒 |
-| 冲撞距离 / 时长 | 2～6 单位 / 0.25～0.50 秒 |
+| 冲撞距离 / 时长 | 0～3 单位 / 0.25～0.50 秒 |
 | 冲撞收势 / 中止额外制动 | 0.20 / 0.12 秒 |
 | 双击窗口 | 0.25 秒 |
 | 撤步距离 / 时长 / 收势 | 1.20 单位 / 0.15 / 0.15 秒 |

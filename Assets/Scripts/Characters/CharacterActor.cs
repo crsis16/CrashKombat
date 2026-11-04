@@ -52,11 +52,26 @@ namespace CrashKombat.Characters
         public void Simulate(float dt)
         {
             if (Machine == null) return;
+            PrepareSimulation(dt);
+            CommitSimulation(Machine.Position);
+        }
+
+        public void PrepareSimulation(float dt)
+        {
+            if (Machine == null) return;
             input.DrainTo(events);
             Machine.Step(dt, events, InputState.currentTime);
-            Machine.CommitPosition(Motor.Apply(this, Machine.Position));
-            SnapshotUpdated?.Invoke(Snapshot);
         }
+
+        public Vector2 CommitSimulation(Vector2 position)
+        {
+            if (Machine == null) return position;
+            Machine.CommitPosition(Motor.Apply(this, position));
+            SnapshotUpdated?.Invoke(Snapshot);
+            return Machine.Position;
+        }
+
+        public void LogCombatEvent(string message) => DebugEvent?.Invoke(message);
 
         public void SetInputSuspended(bool value)
         {
@@ -83,7 +98,12 @@ namespace CrashKombat.Characters
         public void ApplyReaction(CharacterState state, Vector2 displacement, float seconds)
         { Machine.ApplyReaction(state, displacement, seconds); UpdateReception(); }
         public void EnterGrapple() { Machine.EnterGrapple(); UpdateReception(); }
-        public void ExitGrapple() { Machine.ExitGrapple(); UpdateReception(); }
+        public void ExitGrapple()
+        {
+            Machine.ExitGrapple();
+            if (input != null) Machine.SynchronizeMovement(input.LeftPressed, input.RightPressed);
+            UpdateReception();
+        }
         public void QueueGrappleMotion(Vector2 displacement) => Machine.QueueGrappleMotion(displacement);
         public void ResolveGrappleBackstep(bool approved) => Machine.ResolveGrappleBackstep(approved);
         public void EndAttack() => Machine.EndAttack();
