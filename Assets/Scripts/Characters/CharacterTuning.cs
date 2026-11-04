@@ -12,8 +12,8 @@ namespace CrashKombat.Characters
         [Min(0.001f)] public float pushActive = 0.10f;//推手有效时间
         [Min(0.001f)] public float pushRecovery = 0.20f;//推手后摇
         [Min(0.001f)] public float cancelRecovery = 0.08f;//取消蓄力后的恢复时间
-        [Min(0)] public float dashMinDistance = 2;//最低蓄力时的冲撞距离
-        [Min(0)] public float dashMaxDistance = 6;//满蓄力时的冲撞距离
+        [Min(0)] public float dashMinDistance = 0f;//最低蓄力时的冲撞距离
+        [Min(0)] public float dashMaxDistance = 3f;//满蓄力时的冲撞距离
         [Min(0.01f)] public float dashMinDuration = 0.25f;//最低蓄力持续时间
         [Min(0.01f)] public float dashMaxDuration = 0.50f;//满蓄力冲撞持续时间
         [Min(0.001f)] public float dashRecovery = 0.20f;//冲撞后摇

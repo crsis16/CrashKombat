@@ -105,6 +105,82 @@ namespace CrashKombat.Characters.Tests
             yield return null;
         }
 
+        [UnityTest] public IEnumerator SingleForwardMoverKeepsAdvancingAndPushesOpponent()
+        {
+            keyboard=InputSystem.AddDevice<Keyboard>();
+            var mover=world.Actors[0]; var opponent=world.Actors[1];
+            mover.ResetCharacter(new Vector2(-.45f,1.4f));
+            opponent.ResetCharacter(new Vector2(.45f,1.4f));
+            world.SetPaused(false); world.enabled=false;
+
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D)); InputSystem.Update();
+            world.SimulateOnce();
+
+            Assert.Greater(mover.Motor.Position.x,-.45f);
+            Assert.Greater(opponent.Motor.Position.x,.45f);
+            Assert.AreEqual(CharacterState.Unbalanced,opponent.Machine.State);
+            world.SetPaused(true); world.enabled=true;
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator OpposingForwardMoversEnterGrappleInsteadOfKnockingBack()
+        {
+            keyboard=InputSystem.AddDevice<Keyboard>();
+            var left=world.Actors[0]; var right=world.Actors[1];
+            left.ResetCharacter(new Vector2(-.525f,1.4f));
+            right.ResetCharacter(new Vector2(.525f,1.4f));
+            world.SetPaused(false); world.enabled=false;
+
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D,Key.LeftArrow)); InputSystem.Update();
+            world.SimulateOnce();
+
+            Assert.AreEqual(CharacterState.Grappling,left.Machine.State);
+            Assert.AreEqual(CharacterState.Grappling,right.Machine.State);
+            Assert.Greater(left.Motor.Position.x,-.525f);
+            Assert.Less(right.Motor.Position.x,.525f);
+            Assert.AreEqual(1f,right.Motor.Position.x-left.Motor.Position.x,.001f);
+            world.SetPaused(true); world.enabled=true;
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator GrappleCanRestartAfterAWinAndPlayersCanAttackAfterward()
+        {
+            var left=world.Actors[0]; var right=world.Actors[1];
+            left.ResetCharacter(new Vector2(-.525f,1.4f));
+            right.ResetCharacter(new Vector2(.525f,1.4f));
+            world.SetPaused(false); world.enabled=false;
+
+            left.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Right,true,.02)},.02);
+            right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Left,true,.02)},.02);
+            world.SimulateOnce();
+            Assert.AreEqual(CharacterState.Grappling,left.Machine.State);
+            Assert.AreEqual(CharacterState.Grappling,right.Machine.State);
+
+            left.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,true,.04)},.04); world.SimulateOnce();
+            left.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,false,.06)},.06); world.SimulateOnce();
+            left.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,true,.08)},.08); world.SimulateOnce();
+            left.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,false,.10)},.10); world.SimulateOnce();
+            right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,true,.12)},.12); world.SimulateOnce();
+            right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,false,.14)},.14); world.SimulateOnce();
+            world.SimulateOnce(); world.SimulateOnce();
+            right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,true,.20)},.20); world.SimulateOnce();
+            right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,false,.22)},.22); world.SimulateOnce();
+
+            Assert.AreNotEqual(CharacterState.Grappling,left.Machine.State);
+            Assert.AreNotEqual(CharacterState.Grappling,right.Machine.State);
+            Assert.Greater(right.Motor.Position.x-left.Motor.Position.x,1f);
+
+            left.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Right,true,.24)},.24);
+            right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Left,true,.24)},.24);
+            for(int i=0;i<20;i++) world.SimulateOnce();
+            Assert.AreEqual(CharacterState.Grappling,left.Machine.State,"second D contact must start another grapple");
+            Assert.AreEqual(CharacterState.Grappling,right.Machine.State,"both players must enter the second grapple");
+
+            world.ResetAll();
+            world.SetPaused(true); world.enabled=true;
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator BothPlayersSelectTheirOwnActionClipsAndKeepAssignedFacing()
         {
             foreach (var actor in world.Actors)
@@ -143,6 +219,12 @@ namespace CrashKombat.Characters.Tests
                 Assert.AreEqual(facing < 0,pose.GetComponent<SpriteRenderer>().flipX);
                 Assert.Greater(pose.localScale.x,0,"SpriteRenderer owns mirroring; Pose must not mirror a second time.");
                 Assert.AreEqual(bodySize,actor.GetComponent<BoxCollider2D>().size);
+
+                actor.EnterGrapple(); yield return null;
+                AssertAnimation(pose,prefix+"Grapple");
+                Assert.IsFalse(pose.GetComponent<SpriteRenderer>().flipX,"Grapple frames already face the opposing side.");
+                actor.ExitGrapple(); yield return null;
+                Assert.AreEqual(facing < 0,pose.GetComponent<SpriteRenderer>().flipX);
             }
         }
 

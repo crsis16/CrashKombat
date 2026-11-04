@@ -22,6 +22,7 @@ namespace CrashKombat.CharacterSandbox
         private readonly List<(InputField field, System.Reflection.FieldInfo member)> parameterFields = new List<(InputField, System.Reflection.FieldInfo)>();
         private Text[] details, counts;
         private int[] taps;
+        private bool[] inGrapple;
         private bool[] requests;
         private Text log, clock, parameterStatus;
         private RectTransform parameterPanel;
@@ -53,7 +54,7 @@ namespace CrashKombat.CharacterSandbox
             module.scrollWheel = Reference("DebugUI/ScrollWheel");
             uiAsset.FindActionMap("DebugUI", true).Enable();
 
-            details = new Text[2]; counts = new Text[2]; taps = new int[2]; requests = new bool[2];
+            details = new Text[2]; counts = new Text[2]; taps = new int[2]; inGrapple = new bool[2]; requests = new bool[2];
             for (int i = 0; i < 2; i++)
             {
                 int player = i;
@@ -61,12 +62,12 @@ namespace CrashKombat.CharacterSandbox
                 var card = Panel(root, "Player " + (i + 1), .015f + .355f*i, .018f, .36f + .355f*i, .39f);
                 var color = i == 0 ? new Color(.25f,.85f,.95f) : new Color(1,.6f,.32f);
                 Label(card, "PLAYER " + (i + 1), 18, 12, 620, 36, 24, color);
-                details[i] = Label(card, "", 18, 55, 625, 120, 19, Color.white);
+                details[i] = Label(card, "", 18, 55, 625, 120, 16, Color.white);
                 counts[i] = Label(card, "", 18, 180, 625, 32, 17, color);
                 Button(card, "Hit", 18, 220, 110, () => Inject(player, CharacterState.Hit));
                 Button(card, "Stagger", 138, 220, 110, () => Inject(player, CharacterState.Unbalanced));
                 Button(card, "Down", 258, 220, 110, () => Inject(player, CharacterState.KnockedDown));
-                Button(card, "Grapple", 378, 220, 110, () => { taps[player] = 0; requests[player] = false; actor.EnterGrapple(); });
+                Button(card, "Grapple", 378, 220, 110, () => { taps[player] = 0; inGrapple[player] = true; requests[player] = false; actor.EnterGrapple(); });
                 Button(card, "Exit", 498, 220, 110, () => { requests[player] = false; actor.ExitGrapple(); });
                 Button(card, "Approve retreat", 18, 268, 190, () => ResolveRetreat(player, true));
                 Button(card, "Reject", 218, 268, 100, () => ResolveRetreat(player, false));
@@ -74,7 +75,7 @@ namespace CrashKombat.CharacterSandbox
                 Button(card, "Push +X", 473, 268, 135, () => actor.QueueGrappleMotion(Vector2.right * .3f));
                 Button(card, "Parameters", 18, 316, 190, () => OpenParameters(player));
                 Button(card, "Toggle control", 218, 316, 190, () => actor.SetControlsEnabled(!actor.Machine.ControlsEnabled));
-                Button(card, "Reset player", 418, 316, 190, () => { actor.ResetCharacter(); taps[player] = 0; requests[player] = false; });
+                Button(card, "Reset player", 418, 316, 190, () => { world.ResetPlayer(player); taps[player] = 0; inGrapple[player] = false; requests[player] = false; });
                 actor.DebugEvent += Record;
                 actor.GrappleAttackPressed += OnGrappleTap;
                 actor.GrappleBackstepRequested += OnRetreatRequest;
@@ -106,12 +107,19 @@ namespace CrashKombat.CharacterSandbox
             {
                 var actor = world.Actors[i]; if (!actor || actor.Machine == null) continue;
                 var s = actor.Snapshot;
+                bool grappling = s.State == CharacterState.Grappling;
+                if (grappling && !inGrapple[i]) taps[i] = 0;
+                inGrapple[i] = grappling;
+                var combat = world.GetCombatState(s.PlayerId);
+                string balanceLine = combat == null ? "Balance 0 / 120" :
+                    $"Balance {combat.Balance:0.#} / 120   {(combat.IsDangerous ? "DANGER" : "SAFE")}" +
+                    (combat.IsProtected ? $"   Guard {combat.ProtectionRemaining:0.00}s" : "");
                 details[i].text = $"{s.State}  /  {s.AttackPhase}   #{s.ActionId}    {(s.ControlsEnabled ? "ENABLED" : "LOCKED")}\n" +
                     $"X {s.Position.x,6:0.00}   V {s.Velocity.x,6:0.00}   Face {(s.Facing > 0 ? "+X" : "-X")}\n" +
-                    $"Charge {s.Charge01:P0}   Strength {s.AttackStrength:0.00}   CD {s.BackstepCooldown:0.00}s\n" +
+                    $"Charge {s.Charge01:P0}   Strength {s.AttackStrength:0.00}   CD {s.BackstepCooldown:0.00}s\n{balanceLine}\n" +
                     $"Input L/R/A: {Bit(s.LeftHeld)}{Bit(s.RightHeld)}{Bit(s.AttackHeld)}   Raw: {Bit(actor.InputSource.LeftPressed)}{Bit(actor.InputSource.RightPressed)}{Bit(actor.InputSource.AttackPressed)}   Left {s.StateRemaining:0.00}s";
                 if (s.State != CharacterState.Grappling) requests[i] = false;
-                counts[i].text = $"Grapple taps {taps[i]}   Retreat request: {(requests[i] ? "WAITING FOR B" : "none")}";
+                counts[i].text = $"Grapple taps {taps[i]} / {world.GrapplePressesToLaunch}   Retreat request: {(requests[i] ? "WAITING FOR B" : "none")}";
             }
         }
 
@@ -129,7 +137,7 @@ namespace CrashKombat.CharacterSandbox
         private void ResolveRetreat(int player, bool approved)
         { world.Actors[player].ResolveGrappleBackstep(approved); requests[player] = false; }
         private void ResetAll()
-        { world.ResetAll(); Array.Clear(taps, 0, taps.Length); Array.Clear(requests, 0, requests.Length); Record("Both players reset"); }
+        { world.ResetAll(); Array.Clear(taps, 0, taps.Length); Array.Clear(inGrapple, 0, inGrapple.Length); Array.Clear(requests, 0, requests.Length); Record("Both players reset"); }
 
         private void Record(string message)
         {

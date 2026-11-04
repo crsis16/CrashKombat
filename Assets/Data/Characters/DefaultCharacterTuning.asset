@@ -19,8 +19,8 @@ MonoBehaviour:
   pushActive: 0.1
   pushRecovery: 0.2
   cancelRecovery: 0.08
-  dashMinDistance: 2
-  dashMaxDistance: 6
+  dashMinDistance: 0
+  dashMaxDistance: 3
   dashMinDuration: 0.25
   dashMaxDuration: 0.5
   dashRecovery: 0.2

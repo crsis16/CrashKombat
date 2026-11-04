@@ -46,6 +46,10 @@ namespace CrashKombat.Characters
                 case CharacterState.Charging: return "Charge";
                 case CharacterState.Dashing: return "Dash";
                 case CharacterState.Backstepping: return "DodgeBack";
+                case CharacterState.Hit: return "SmallLaunch";
+                case CharacterState.Unbalanced: return "Unbalanced";
+                case CharacterState.KnockedDown: return "BigLaunch";
+                case CharacterState.Grappling: return "Grapple";
                 default: return "Idle";
             }
         }
@@ -95,7 +99,12 @@ namespace CrashKombat.Characters
                 case CharacterState.Grappling: angle = -15 * s.Facing; scale.x *= 1.1f; break;
             }
             // Use one mirror operation; Player2 may already have Flip X enabled in its prefab.
-            if (spriteRenderer) { spriteRenderer.flipX = s.Facing < 0; scale.x = Mathf.Abs(scale.x); }
+            if (spriteRenderer)
+            {
+                // Grapple sheets are authored from opposing sides; other P2 sheets share P1's orientation.
+                spriteRenderer.flipX = s.State != CharacterState.Grappling && s.Facing < 0;
+                scale.x = Mathf.Abs(scale.x);
+            }
             else scale.x *= s.Facing;
             visual.localScale = scale;
             visual.localRotation = baseRotation * Quaternion.Euler(0, 0, angle);
@@ -108,7 +117,7 @@ namespace CrashKombat.Characters
         {
             if (!actor || actor.Machine == null) return;
             var s = actor.Snapshot;
-            Gizmos.color = Color.white; Gizmos.DrawWireCube(actor.Motor.Position, new Vector3(0.8f, 1.4f, 0));
+            Gizmos.color = Color.white; Gizmos.DrawWireCube(actor.Motor.Position, actor.Motor.BodyBounds.size);
             Gizmos.color = Color.yellow;
             var start = (Vector3)actor.Motor.Position;
             Gizmos.DrawLine(start, start + Vector3.right * s.Facing * actor.Tuning.pushReach);
