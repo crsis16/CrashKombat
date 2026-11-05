@@ -1,21 +1,32 @@
 using System.Collections;
 using CrashKombat.Characters;
+using TMPro;
 using UnityEngine;
 
 public class MatchIntegrationManager : MonoBehaviour
 {
+    // 正式角色及角色管理器
     public CharacterWorld characterWorld;
     public CharacterActor player1;
     public CharacterActor player2;
+
+    // 左右出界标记
     public Transform leftBoundary;
     public Transform rightBoundary;
 
+    // 每局时间
     public float roundDuration = 60f;
 
+    // 倒计时文字
+    public TMP_Text timerText;
+
     private float timeRemaining;
+
+    // 胜场
     private int player1Wins;
     private int player2Wins;
 
+    // 对局状态
     private bool roundFinished;
     private bool matchFinished;
     private bool timeExpired;
@@ -40,7 +51,7 @@ public class MatchIntegrationManager : MonoBehaviour
         if (roundFinished)
             return;
 
-        // 使用正式角色自身的身体碰撞范围。
+        // 使用正式角色的身体碰撞范围。
         if (player1.Motor == null || player2.Motor == null)
             return;
 
@@ -65,6 +76,7 @@ public class MatchIntegrationManager : MonoBehaviour
             return;
         }
 
+        // 回合进行时递减时间。
         timeRemaining -= Time.deltaTime;
 
         if (timeRemaining <= 0f)
@@ -78,8 +90,18 @@ public class MatchIntegrationManager : MonoBehaviour
         }
     }
 
+    private void LateUpdate()
+    {
+        // 将当前剩余秒数显示在倒计时框中。
+        if (timerText != null)
+        {
+            timerText.text = Mathf.CeilToInt(timeRemaining).ToString();
+        }
+    }
+
     private bool IsOut(Bounds bodyBounds)
     {
+        // 碰撞范围整个越过左右边界才算出界。
         return bodyBounds.max.x < leftBoundary.position.x ||
                bodyBounds.min.x > rightBoundary.position.x;
     }
@@ -90,10 +112,15 @@ public class MatchIntegrationManager : MonoBehaviour
         SetPlayerControls(false);
         Debug.Log(result);
 
+        // winner 为 0 时代表重赛，双方不加分。
         if (winner == 1)
+        {
             player1Wins++;
+        }
         else if (winner == 2)
+        {
             player2Wins++;
+        }
 
         Debug.Log("当前比分：玩家 1 " + player1Wins +
                   " : " + player2Wins + " 玩家 2");
@@ -117,9 +144,10 @@ public class MatchIntegrationManager : MonoBehaviour
 
     private IEnumerator ResetRound()
     {
+        // 回合结束后等待两秒，再重置双方。
         yield return new WaitForSeconds(2f);
 
-        // 由组员的角色系统统一重置角色和战斗状态。
+        // 由角色系统重置角色和战斗状态。
         characterWorld.ResetAll();
         Physics2D.SyncTransforms();
 
@@ -139,18 +167,13 @@ public class MatchIntegrationManager : MonoBehaviour
 
     private void OnGUI()
     {
+        // 临时比分显示；之后可以替换成正式 UI。
         GUI.Box(
             new Rect(20, 20, 200, 40),
             "Player 1  " + player1Wins + " : " + player2Wins + "  Player 2"
         );
 
-        int displayedTime = Mathf.CeilToInt(timeRemaining);
-
-        GUI.Box(
-            new Rect((Screen.width - 100) / 2f, 20, 100, 40),
-            "Time: " + displayedTime
-        );
-
+        // 整场结束或时间到后显示临时按钮。
         if (matchFinished || timeExpired)
         {
             float width = 180f;
@@ -164,7 +187,9 @@ public class MatchIntegrationManager : MonoBehaviour
             );
 
             if (GUI.Button(buttonRect, "重新开始"))
+            {
                 RestartMatch();
+            }
         }
     }
 
