@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b8a3d8a162378e4083a537c1c945f20, type: 3}
+  m_Name: DefaultCombatFeel
+  m_EditorClassIdentifier:
+  shortChargeThreshold: 0.17
+  maxChargeTime: 0.85
+  clashTolerance: 0.1
+  shortBalanceDamage: 15
+  fullChargeBalanceDamage: 35
+  shortReach: 0
+  fullChargeReach: 0
+  baseKnockback: 0.35
+  fullChargeKnockback: 1
+  evenClashDamageMultiplier: 0.5
+  strongSideRecoilMultiplier: 0.2
+  protectionDuration: 0.25
+  protectedKnockbackMultiplier: 0.5
+  enableGrapple: 1
+  grappleResponseWindow: 0.2
+  grapplePushDistance: 0.8
+  grappleMaxDuration: 0
+  grappleSpeedTolerance: 0.04
+  grappleSpeedWinsRequired: 2
+  grapplePressesToLaunch: 14
+  singleMoverPushDistance: 0.35
+  grappleBalancePerSecond: 3
+  grapplePushedBalanceBonusPerSecond: 4
+  grappleLaunchBalanceDelta: 20
+  grappleSimultaneousRetreatWindow: 0.12
+  grappleEscapeBalanceDelta: 10
+  grappleStaggerBalanceDelta: 15
+  grappleFullLaunchDistance: 3
+  fullBalanceLaunchDistance: 3
+  hitstopHitDuration: 0.035
+  hitstopChargeDuration: 0.06
+  hitstopClashDuration: 0.06
+  hitstopKnockdownDuration: 0.075
+  hitstopGrapplePushDuration: 0.02
+  recoveryLockDuration: 0.18
+  balanceRecoveryDelay: 1
+  balanceRecoverySpeed: 12
+  dangerBalanceThreshold: 100
+  maxBalance: 120

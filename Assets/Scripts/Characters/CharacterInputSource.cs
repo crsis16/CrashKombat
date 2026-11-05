@@ -13,14 +13,15 @@ namespace CrashKombat.Characters
         private readonly InputActionMap map;
         private readonly List<CharacterInputEvent> pending = new List<CharacterInputEvent>();
         private readonly HashSet<CharacterButton> blockedUntilRelease = new HashSet<CharacterButton>();
-        private readonly InputAction[] actions = new InputAction[3];
-        private readonly Action<InputAction.CallbackContext>[] handlers = new Action<InputAction.CallbackContext>[3];
+        private readonly InputAction[] actions = new InputAction[4];
+        private readonly Action<InputAction.CallbackContext>[] handlers = new Action<InputAction.CallbackContext>[4];
         private bool receiving;
 
         public bool Receiving => receiving;
         public bool LeftPressed => PhysicalPressed(actions[0]);
         public bool RightPressed => PhysicalPressed(actions[1]);
         public bool AttackPressed => PhysicalPressed(actions[2]);
+        public bool BackstepPressed => PhysicalPressed(actions[3]);
 
         public CharacterInputSource(InputActionAsset template, int playerId, InputDevice device = null)
         {
@@ -28,7 +29,7 @@ namespace CrashKombat.Characters
             asset = UnityEngine.Object.Instantiate(template);
             if (device != null) asset.devices = new[] { device };
             map = asset.FindActionMap("Player" + playerId, true);
-            string[] names = { "Left", "Right", "Attack" };
+            string[] names = { "Left", "Right", "Attack", "Backstep" };
             for (int i = 0; i < names.Length; i++)
             {
                 int button = i;
@@ -38,6 +39,14 @@ namespace CrashKombat.Characters
                 handlers[i] = context => Receive((CharacterButton)button, context);
                 action.performed += handlers[i]; action.canceled += handlers[i];
             }
+        }
+
+        public void SetDevices(InputDevice[] devices)
+        {
+            bool wasReceiving = receiving;
+            SetReceiving(false);
+            asset.devices = devices;
+            SetReceiving(wasReceiving);
         }
 
         private static bool PhysicalPressed(InputAction action)

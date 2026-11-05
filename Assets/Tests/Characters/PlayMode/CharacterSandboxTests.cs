@@ -15,17 +15,25 @@ namespace CrashKombat.Characters.Tests
     {
         private CharacterWorld world;
         private Keyboard keyboard;
+        private InputSettings originalSettings, testSettings;
         [UnitySetUp] public IEnumerator Setup()
         {
+            originalSettings=InputSystem.settings;
+            testSettings=Object.Instantiate(originalSettings);
+            testSettings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            testSettings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            InputSystem.settings=testSettings;
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/CharacterSandbox_A.unity",new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             world = Object.FindObjectOfType<CharacterWorld>();
             Assert.IsNotNull(world); world.enabled = false;
+            foreach(var actor in world.Actors) actor.SendMessage("OnApplicationFocus",true);
         }
         [UnityTearDown] public IEnumerator Teardown()
         {
             if(world) world.enabled = false;
             if(keyboard!=null) { InputSystem.RemoveDevice(keyboard); keyboard=null; }
+            InputSystem.settings=originalSettings; if(testSettings) Object.Destroy(testSettings);
             yield return null;
         }
 
@@ -143,13 +151,19 @@ namespace CrashKombat.Characters.Tests
             world.SimulateOnce(); world.SimulateOnce();
             right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,true,.20)},.20); world.SimulateOnce();
             right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,false,.22)},.22); world.SimulateOnce();
+            // New tuning requires two consecutive speed wins. Give P2 two clear faster intervals.
+            left.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,true,.24)},.24); world.SimulateOnce();
+            left.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,false,.26)},.26); world.SimulateOnce();
+            right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,true,.28)},.28); world.SimulateOnce();
+            right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,false,.30)},.30); world.SimulateOnce();
+            world.SimulateOnce();
 
             Assert.AreNotEqual(CharacterState.Grappling,left.Machine.State);
             Assert.AreNotEqual(CharacterState.Grappling,right.Machine.State);
             Assert.Greater(right.Motor.Position.x-left.Motor.Position.x,1f);
 
-            left.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Right,true,.24)},.24);
-            right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Left,true,.24)},.24);
+            left.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Right,true,.34)},.34);
+            right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Left,true,.34)},.34);
             for(int i=0;i<20;i++) world.SimulateOnce();
             Assert.AreEqual(CharacterState.Grappling,left.Machine.State,"second D contact must start another grapple");
             Assert.AreEqual(CharacterState.Grappling,right.Machine.State,"both players must enter the second grapple");
@@ -185,7 +199,7 @@ namespace CrashKombat.Characters.Tests
                 actor.ResetCharacter();
                 actor.Machine.Step(.3f,new[]{new CharacterInputEvent(CharacterButton.Attack,true,0)},.3);
                 yield return null; AssertAnimation(pose,prefix+"Charge");
-                actor.Machine.Step(.1f,new[]{new CharacterInputEvent(forward,true,.4)},.4);
+                actor.Machine.Step(.1f,new[]{new CharacterInputEvent(forward,true,.4),new CharacterInputEvent(CharacterButton.Attack,false,.4)},.4);
                 yield return null; AssertAnimation(pose,prefix+"Dash");
 
                 actor.ResetCharacter();
@@ -223,6 +237,38 @@ namespace CrashKombat.Characters.Tests
             actor.ResetCharacter(); yield return null;
             Assert.AreEqual(0,animator.GetCurrentAnimatorStateInfo(0).normalizedTime,.0001f);
             AssertAnimation(pose,"P1_Idle");
+        }
+
+        [UnityTest] public IEnumerator HitstopFreezesSimulationAndKeepsQueuedInputWithoutWhiff()
+        {
+            keyboard=InputSystem.AddDevice<Keyboard>();
+            world.ResetAll(); world.EnableHitstop=true;
+            var attacker=world.Actors[0]; var target=world.Actors[1];
+            attacker.ResetCharacter(new Vector2(-.5f,1.4f));
+            target.ResetCharacter(new Vector2(.5f,1.4f));
+            int hits=0,whiffs=0;
+            System.Action<CrashKombat.Combat.BCombatEvent> observer=e=>
+            { if(e.type==CrashKombat.Combat.BCombatEventType.Hit) hits++; if(e.type==CrashKombat.Combat.BCombatEventType.Whiff) whiffs++; };
+            world.CombatEvent+=observer;
+            try
+            {
+                attacker.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Attack,true,0),new CharacterInputEvent(CharacterButton.Attack,false,.05)},.05);
+                for(int i=0;i<8 && world.HitstopRemaining<=0;i++) world.AdvanceFrame(.02f);
+                Assert.AreEqual(1,hits); Assert.AreEqual(0,whiffs);
+                Assert.Greater(world.HitstopRemaining,0f);
+                float remaining=target.Machine.StateRemaining;
+                Vector2 position=target.Motor.Position;
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.W)); InputSystem.Update();
+                world.AdvanceFrame(.01f);
+                Assert.AreEqual(remaining,target.Machine.StateRemaining,.00001f);
+                Assert.AreEqual(position,target.Motor.Position);
+                world.AdvanceFrame(world.HitstopRemaining+.021f);
+                Assert.Greater(attacker.Machine.AttackBufferRemaining,0f,"Input captured during hitstop must survive resume.");
+                Assert.Less(target.Machine.StateRemaining,remaining);
+                world.ResetAll(); Assert.AreEqual(0f,world.HitstopRemaining);
+            }
+            finally { world.CombatEvent-=observer; }
+            yield return null;
         }
 
         private static void AssertAnimation(Transform pose, string name)

@@ -6,8 +6,8 @@ namespace CrashKombat.Combat
     public sealed class BCombatConfig : ScriptableObject
     {
         [Header("Charge and strength")]
-        [Min(0f)] public float shortChargeThreshold = 0.18f;
-        [Min(0.01f)] public float maxChargeTime = 1f;
+        [Min(0f)] public float shortChargeThreshold = 0.17f;
+        [Min(0.01f)] public float maxChargeTime = 0.85f;
         [Range(0f, 1f)] public float clashTolerance = 0.10f;
         [Min(0f)] public float shortBalanceDamage = 15f;
         [Min(0f)] public float fullChargeBalanceDamage = 35f;
@@ -26,12 +26,12 @@ namespace CrashKombat.Combat
 
         [Header("Grapple (D forward movement)")]
         public bool enableGrapple = true;
-        [Min(0.01f)] public float grappleResponseWindow = 0.25f;
+        [Min(0.01f)] public float grappleResponseWindow = 0.20f;
         [Min(0f)] public float grapplePushDistance = 0.8f;
         [Min(0f)] public float grappleMaxDuration = 0f;
         [Min(0.001f)] public float grappleSpeedTolerance = 0.04f;
-        [Min(1)] public int grappleSpeedWinsRequired = 1;
-        [Min(1)] public int grapplePressesToLaunch = 30;
+        [Min(1)] public int grappleSpeedWinsRequired = 2;
+        [Min(1)] public int grapplePressesToLaunch = 14;
         [Min(0f)] public float singleMoverPushDistance = 0.35f;
         [Min(0f)] public float grappleBalancePerSecond = 3f;
         [Min(0f)] public float grapplePushedBalanceBonusPerSecond = 4f;
@@ -41,6 +41,13 @@ namespace CrashKombat.Combat
         [Min(0f)] public float grappleStaggerBalanceDelta = 15f;
         [Min(0f)] public float grappleFullLaunchDistance = 3f;
         [Min(0f)] public float fullBalanceLaunchDistance = 3f;
+
+        [Header("Hit feel")]
+        [Min(0f)] public float hitstopHitDuration = 0.035f;
+        [Min(0f)] public float hitstopChargeDuration = 0.060f;
+        [Min(0f)] public float hitstopClashDuration = 0.060f;
+        [Min(0f)] public float hitstopKnockdownDuration = 0.075f;
+        [Min(0f)] public float hitstopGrapplePushDuration = 0.020f;
 
         [Header("Recovery")]
         [Min(0f)] public float recoveryLockDuration = 0.18f;
@@ -74,6 +81,25 @@ namespace CrashKombat.Combat
             return Mathf.Clamp01(
                 (heldSeconds - shortChargeThreshold) /
                 Mathf.Max(0.0001f, maxChargeTime - shortChargeThreshold));
+        }
+
+        public float HitstopDurationFor(BCombatEventType type)
+        {
+            switch (type)
+            {
+                case BCombatEventType.Hit:
+                case BCombatEventType.ProtectedContact:
+                    return hitstopHitDuration;
+                case BCombatEventType.ClashEven:
+                case BCombatEventType.ClashOverpowered:
+                    return hitstopClashDuration;
+                case BCombatEventType.Knockdown:
+                    return hitstopKnockdownDuration;
+                case BCombatEventType.GrapplePush:
+                    return hitstopGrapplePushDuration;
+                default:
+                    return 0f;
+            }
         }
     }
 }

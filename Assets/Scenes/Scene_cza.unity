@@ -1417,6 +1417,71 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &402290936
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 402290938}
+  - component: {fileID: 402290937}
+  m_Layer: 0
+  m_Name: CombatFeelFeedback
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &402290937
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 402290936}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c4e2a913f164e258bf142b37d0e6841, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  world: {fileID: 422847162}
+  shakeRoot: {fileID: 0}
+  audioSource: {fileID: 0}
+  flashOverlay: {fileID: 0}
+  particleAnchor: {fileID: 0}
+  playerAnchors: []
+  hitParticles: {fileID: 0}
+  clashParticles: {fileID: 0}
+  knockdownParticles: {fileID: 0}
+  grappleParticles: {fileID: 0}
+  hitClip: {fileID: 0}
+  clashClip: {fileID: 0}
+  knockdownClip: {fileID: 0}
+  grappleClip: {fileID: 0}
+  grapplePressClip: {fileID: 0}
+  whiffClip: {fileID: 0}
+  audioVolume: 1
+  flashColor: {r: 1, g: 1, b: 1, a: 0.18}
+  flashDuration: 0.05
+  shakeDuration: 0.07
+  shakeDistance: 0.06
+--- !u!4 &402290938
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 402290936}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.98748654, y: 3.8132398, z: 214.14717}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &411478137
 GameObject:
   m_ObjectHideFlags: 0
@@ -1546,8 +1611,9 @@ MonoBehaviour:
   actors:
   - {fileID: 7221658546913176427}
   - {fileID: 2600080507714142632}
-  combatConfig: {fileID: 0}
+  combatConfig: {fileID: 11400000, guid: 55e87e42757548739e37233683058433, type: 2}
   simulationSpeed: 1
+  enableHitstop: 1
 --- !u!4 &422847163
 Transform:
   m_ObjectHideFlags: 0
@@ -5274,3 +5340,4 @@ SceneRoots:
   - {fileID: 422847163}
   - {fileID: 142418871}
   - {fileID: 155166987}
+  - {fileID: 402290938}

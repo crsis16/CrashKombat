@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CrashKombat.Characters;
 using UnityEngine;
 
@@ -14,8 +15,12 @@ namespace CrashKombat.Combat
         private double inputTimeOffset = double.NaN;
         private bool bodyContactLatched;
         private bool suppressRepeatedBodyPush;
+        private readonly Dictionary<int, bool> attackContacts = new Dictionary<int, bool>();
+        private readonly Dictionary<CharacterActor, Action<int>> attackStarts = new Dictionary<CharacterActor, Action<int>>();
+        private readonly Dictionary<CharacterActor, Action<int>> attackEnds = new Dictionary<CharacterActor, Action<int>>();
 
         public event Action<BCombatEvent> CombatEvent;
+        public event Action<BCombatEvent, float> HitstopRequested;
 
         public CombatCoordinator(BCombatConfig config)
         {
@@ -33,6 +38,11 @@ namespace CrashKombat.Combat
                 if (!actor) continue;
                 actor.GrappleAttackPressed += OnGrapplePress;
                 actor.GrappleBackstepRequested += OnGrappleRetreat;
+                CharacterActor owner = actor;
+                attackStarts[actor] = _ => attackContacts[owner.Machine.PlayerId] = false;
+                attackEnds[actor] = _ => OnAttackEnded(owner);
+                actor.AttackStarted += attackStarts[actor];
+                actor.AttackEnded += attackEnds[actor];
             }
         }
 
@@ -81,9 +91,11 @@ namespace CrashKombat.Combat
         }
 
         public BCombatantState GetState(int id) => resolver.GetOrCreateState(id);
+        public GrappleProgress GetGrappleProgress(int id) => resolver.GetGrappleProgress(id);
 
         public void ResetPlayer(int id)
         {
+            attackContacts.Remove(id);
             if (resolver.IsGrappling(id))
             {
                 foreach (CharacterActor actor in actors)
@@ -98,6 +110,7 @@ namespace CrashKombat.Combat
             clock = stepTime = 0f;
             inputTimeOffset = double.NaN;
             bodyContactLatched = suppressRepeatedBodyPush = false;
+            attackContacts.Clear();
             resolver.ResetAll();
         }
 
@@ -137,6 +150,7 @@ namespace CrashKombat.Combat
                 actionState = MapState(state.State),
                 isStandingStill = state.State == CharacterState.Idle,
                 isRetreating = state.State == CharacterState.Backstepping,
+                isEvading = state.IsEvading,
                 forwardMoveActive = state.State == CharacterState.Moving && machine.MoveDirection == state.Facing,
                 attackActive = attackActive,
                 attackId = state.ActionId,
@@ -192,8 +206,23 @@ namespace CrashKombat.Combat
         {
             CharacterActor source = Find(value.sourceId);
             CharacterActor target = Find(value.targetId);
+            bool chargedHit = source && source.Machine.State == CharacterState.Dashing;
+            bool contact = value.type == BCombatEventType.Hit || value.type == BCombatEventType.ProtectedContact ||
+                value.type == BCombatEventType.Knockback ||
+                value.type == BCombatEventType.ClashEven || value.type == BCombatEventType.ClashOverpowered ||
+                value.type == BCombatEventType.Knockdown || value.type == BCombatEventType.GrappleStarted;
+            if (contact)
+            {
+                attackContacts[value.sourceId] = true;
+                if (value.type == BCombatEventType.ClashEven || value.type == BCombatEventType.ClashOverpowered ||
+                    value.type == BCombatEventType.GrappleStarted) attackContacts[value.targetId] = true;
+            }
             switch (value.type)
             {
+                case BCombatEventType.ClashEven:
+                case BCombatEventType.ClashOverpowered:
+                    source?.ConfirmAttackContact(); target?.ConfirmAttackContact();
+                    break;
                 case BCombatEventType.GrappleStarted:
                     source?.EndAttack(); target?.EndAttack();
                     source?.EnterGrapple(); target?.EnterGrapple();
@@ -227,13 +256,13 @@ namespace CrashKombat.Combat
                         React(target, CharacterState.Hit, direction,
                             Mathf.Max(0.01f, target.Tuning.debugHitDuration), value.knockbackDistance);
                     }
-                    source?.EndAttack();
+                    source?.ConfirmAttackContact();
                     break;
                 case BCombatEventType.Hit:
-                    source?.EndAttack();
+                    source?.ConfirmAttackContact();
                     break;
                 case BCombatEventType.Knockdown:
-                    source?.EndAttack();
+                    source?.ConfirmAttackContact();
                     if (target)
                     {
                         int direction = value.directionSign != 0 ? value.directionSign : AwayFrom(source, target);
@@ -245,6 +274,22 @@ namespace CrashKombat.Combat
             }
 
             CombatEvent?.Invoke(value);
+            float hitstop = resolver.Config.HitstopDurationFor(value.type);
+            if (value.type == BCombatEventType.Hit && chargedHit)
+                hitstop = Mathf.Max(hitstop, resolver.Config.hitstopChargeDuration);
+            if (hitstop > 0f)
+                HitstopRequested?.Invoke(value, hitstop);
+        }
+
+        private void OnAttackEnded(CharacterActor actor)
+        {
+            int id = actor.Machine.PlayerId;
+            // Interrupted actions are not whiffs. Natural completion enters Idle/Moving/Recovering.
+            bool completed = actor.Machine.State == CharacterState.Idle || actor.Machine.State == CharacterState.Moving ||
+                actor.Machine.State == CharacterState.Recovering;
+            if (completed && attackContacts.TryGetValue(id, out bool contact) && !contact)
+                resolver.ResolveWhiff(new BCombatantSnapshot { id = id }, default);
+            attackContacts.Remove(id);
         }
 
         private static int AwayFrom(CharacterActor source, CharacterActor target)
@@ -277,7 +322,10 @@ namespace CrashKombat.Combat
                 if (!actor) continue;
                 actor.GrappleAttackPressed -= OnGrapplePress;
                 actor.GrappleBackstepRequested -= OnGrappleRetreat;
+                if (attackStarts.TryGetValue(actor, out var started)) actor.AttackStarted -= started;
+                if (attackEnds.TryGetValue(actor, out var ended)) actor.AttackEnded -= ended;
             }
+            attackStarts.Clear(); attackEnds.Clear(); attackContacts.Clear();
         }
 
         public void Dispose()
