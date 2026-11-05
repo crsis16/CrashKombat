@@ -23,7 +23,7 @@ namespace CrashKombat.Characters
         public Vector2 Apply(CharacterActor actor, Vector2 proposed)
         {
             Vector2 resolved = Constraint == null ? proposed : Constraint.Constrain(actor, Body.position, proposed);
-            // Position assignment is intentional: the same executor supports paused debug single steps.
+            // Position assignment keeps the motor deterministic and constraint-driven.
             Body.position = resolved; return resolved;
         }
 

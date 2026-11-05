@@ -13,9 +13,12 @@ namespace CrashKombat.Characters
         private CombatCoordinator combat;
         private BCombatConfig runtimeCombatConfig;
         public const float FixedStep = 0.02f;
-        public bool Paused { get; private set; }
         public float SimulationSpeed { get => simulationSpeed; set => simulationSpeed = Mathf.Clamp(value, 0.1f, 2); }
         public CharacterActor[] Actors => actors;
+        public float MaxBalance => combatConfig ? combatConfig.maxBalance : runtimeCombatConfig ? runtimeCombatConfig.maxBalance : 120f;
+        public float DangerBalanceThreshold => combatConfig
+            ? combatConfig.EffectiveDangerBalanceThreshold
+            : runtimeCombatConfig ? runtimeCombatConfig.EffectiveDangerBalanceThreshold : 100f;
         public int GrapplePressesToLaunch => combatConfig
             ? Mathf.Max(1, combatConfig.grapplePressesToLaunch)
             : runtimeCombatConfig ? Mathf.Max(1, runtimeCombatConfig.grapplePressesToLaunch) : 50;
@@ -25,7 +28,6 @@ namespace CrashKombat.Characters
 
         private void Update()
         {
-            if (Paused) return;
             accumulator += Mathf.Min(Time.unscaledDeltaTime, 0.1f) * simulationSpeed;
             while (accumulator >= FixedStep)
             { SimulateOnce(); accumulator -= FixedStep; }
@@ -50,13 +52,6 @@ namespace CrashKombat.Characters
                 if (actors[i] && actors[i].isActiveAndEnabled) actors[i].CommitSimulation(positions[i]);
         }
 
-        public void SetPaused(bool paused)
-        {
-            Paused = paused; accumulator = 0;
-            if (actors == null) return;
-            foreach (var actor in actors) if (actor) actor.SetInputSuspended(paused);
-        }
-        public void SingleStep() { if (Paused) SimulateOnce(); }
         public void ResetAll()
         { accumulator = 0; combat?.Reset(); if (actors != null) foreach (var actor in actors) if (actor) actor.ResetCharacter(); }
 
@@ -88,7 +83,5 @@ namespace CrashKombat.Characters
             combat?.Dispose();
             if (runtimeCombatConfig) Destroy(runtimeCombatConfig);
         }
-        private void OnApplicationFocus(bool focused)
-        { if (!focused) SetPaused(true); }
     }
 }
