@@ -24,7 +24,6 @@ namespace CrashKombat.Characters
         [Min(0.001f)] public float backstepRecovery = 0.15f;//后撤后摇
         [Min(0)] public float backstepCooldown = 1;//后撤冷却时间
         [Min(0.01f)] public float debugHitDuration = 0.25f;//调试按钮注入受击的持续时间
-        [Min(0.01f)] public float debugUnbalancedDuration = 0.60f;//	调试按钮注入失衡的持续时间
         [Min(0.01f)] public float knockdownDuration = 1.20f;//倒地持续时间
         [Min(0)] public float pushReach = 0.90f;
 
@@ -49,7 +48,6 @@ namespace CrashKombat.Characters
             backstepRecovery = Mathf.Max(0.001f, backstepRecovery);
             backstepCooldown = Mathf.Max(0, backstepCooldown);
             debugHitDuration = Mathf.Max(0.01f, debugHitDuration);
-            debugUnbalancedDuration = Mathf.Max(0.01f, debugUnbalancedDuration);
             knockdownDuration = Mathf.Max(0.01f, knockdownDuration);
             pushReach = Mathf.Max(0, pushReach);
         }

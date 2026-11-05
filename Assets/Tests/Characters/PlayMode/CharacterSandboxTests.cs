@@ -6,10 +6,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
-using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
-using CrashKombat.CharacterSandbox;
 
 namespace CrashKombat.Characters.Tests
 {
@@ -22,21 +20,19 @@ namespace CrashKombat.Characters.Tests
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/CharacterSandbox_A.unity",new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             world = Object.FindObjectOfType<CharacterWorld>();
-            Assert.IsNotNull(world); world.SetPaused(true);
+            Assert.IsNotNull(world); world.enabled = false;
         }
         [UnityTearDown] public IEnumerator Teardown()
         {
-            if(world) world.SetPaused(true);
+            if(world) world.enabled = false;
             if(keyboard!=null) { InputSystem.RemoveDevice(keyboard); keyboard=null; }
             yield return null;
         }
 
-        [UnityTest] public IEnumerator SceneHasIndependentActorsAndNewInputUi()
+        [UnityTest] public IEnumerator SceneHasIndependentActorsAndInput()
         {
             Assert.AreEqual(2,world.Actors.Length);
             Assert.AreNotSame(world.Actors[0].Tuning,world.Actors[1].Tuning);
-            Assert.IsNotNull(Object.FindObjectOfType<InputSystemUIInputModule>());
-            Assert.IsNull(Object.FindObjectOfType<UnityEngine.EventSystems.StandaloneInputModule>());
             Assert.IsTrue(world.Actors[0].InputSource != world.Actors[1].InputSource);
             Assert.AreEqual(InputSettings.UpdateMode.ProcessEventsInDynamicUpdate,InputSystem.settings.updateMode);
             yield return null;
@@ -45,29 +41,20 @@ namespace CrashKombat.Characters.Tests
         {
             var a=world.Actors[0]; var b=world.Actors[1]; Vector2 start=a.Motor.Position, other=b.Motor.Position;
             a.EnterGrapple(); a.QueueGrappleMotion(Vector2.right*.4f);
-            world.SingleStep(); world.SingleStep();
+            world.SimulateOnce(); world.SimulateOnce();
             Assert.AreEqual(start.x+.4f,a.Motor.Position.x,.001f); Assert.AreEqual(other,b.Motor.Position);
             a.ApplyReaction(CharacterState.Hit,Vector2.left*.6f,.2f);
-            for(int i=0;i<10;i++) world.SingleStep();
+            for(int i=0;i<10;i++) world.SimulateOnce();
             Assert.AreEqual(start.x-.2f,a.Motor.Position.x,.001f);
             Assert.AreEqual(CharacterState.Idle,a.Machine.State);
             yield return null;
-        }
-        [UnityTest] public IEnumerator PauseFreezesTimersAndSingleStepAdvancesOneTick()
-        {
-            var a=world.Actors[0]; a.ApplyReaction(CharacterState.KnockedDown,Vector2.zero,1.2f);
-            float remaining=a.Machine.StateRemaining;
-            yield return new WaitForSecondsRealtime(.1f);
-            Assert.AreEqual(remaining,a.Machine.StateRemaining);
-            world.SingleStep(); Assert.AreEqual(remaining-.02f,a.Machine.StateRemaining,.0001f);
-            world.ResetAll(); Assert.AreEqual(CharacterState.Idle,a.Machine.State); Assert.AreEqual(0,a.Machine.BackstepCooldown);
         }
         [UnityTest] public IEnumerator PoseDoesNotResizeBodyAndReactionRecovers()
         {
             var a=world.Actors[0]; var collider=a.GetComponent<BoxCollider2D>(); Vector2 size=collider.size;
             a.ApplyReaction(CharacterState.KnockedDown,Vector2.zero,.1f); yield return null;
             Assert.AreEqual(size,collider.size); Assert.AreEqual(90,a.transform.Find("Pose").localEulerAngles.z,.01f);
-            for(int i=0;i<6;i++) world.SingleStep(); yield return null;
+            for(int i=0;i<6;i++) world.SimulateOnce(); yield return null;
             Assert.AreEqual(CharacterState.Idle,a.Machine.State); Assert.AreEqual(size,collider.size);
             Assert.AreEqual(0,a.transform.Find("Pose").localEulerAngles.z,.01f);
         }
@@ -75,16 +62,16 @@ namespace CrashKombat.Characters.Tests
         {
             var a=world.Actors[0]; float x=a.Motor.Position.x;
             a.Motor.Constraint=new ClampX(x+.1f); a.EnterGrapple(); a.QueueGrappleMotion(Vector2.right*2);
-            world.SingleStep(); Assert.AreEqual(x+.1f,a.Motor.Position.x,.001f); Assert.AreEqual(a.Motor.Position,a.Machine.Position);
+            world.SimulateOnce(); Assert.AreEqual(x+.1f,a.Motor.Position.x,.001f); Assert.AreEqual(a.Motor.Position,a.Machine.Position);
             var asset=AssetDatabase.LoadAssetAtPath<CharacterTuning>("Assets/Data/Characters/DefaultCharacterTuning.asset");
             float original=asset.moveSpeed; a.Tuning.moveSpeed=9;
             Assert.AreEqual(original,asset.moveSpeed); Assert.AreNotEqual(9,world.Actors[1].Tuning.moveSpeed);
             yield return null;
         }
-        [UnityTest] public IEnumerator ActualSceneActionsDriveBothActorsAndSurvivePause()
+        [UnityTest] public IEnumerator ActualSceneActionsDriveBothActors()
         {
             keyboard=InputSystem.AddDevice<Keyboard>();
-            world.SetPaused(false); world.enabled=false; // Advance explicitly while keeping input enabled.
+            world.enabled=false;
             InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.W,Key.UpArrow)); InputSystem.Update();
             world.SimulateOnce();
             Assert.AreEqual(CharacterState.AttackPending,world.Actors[0].Machine.State);
@@ -95,13 +82,6 @@ namespace CrashKombat.Characters.Tests
             world.ResetAll();
             InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D)); InputSystem.Update(); world.SimulateOnce();
             Assert.Greater(world.Actors[0].Motor.Position.x,-3);
-            world.SetPaused(true); float x=world.Actors[0].Motor.Position.x;
-            world.SetPaused(false); InputSystem.Update(); world.SimulateOnce();
-            Assert.AreEqual(x,world.Actors[0].Motor.Position.x);
-            InputSystem.QueueStateEvent(keyboard,new KeyboardState()); InputSystem.Update(); world.SimulateOnce();
-            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D)); InputSystem.Update(); world.SimulateOnce();
-            Assert.Greater(world.Actors[0].Motor.Position.x,x);
-            world.enabled=true;
             yield return null;
         }
 
@@ -111,7 +91,7 @@ namespace CrashKombat.Characters.Tests
             var mover=world.Actors[0]; var opponent=world.Actors[1];
             mover.ResetCharacter(new Vector2(-.45f,1.4f));
             opponent.ResetCharacter(new Vector2(.45f,1.4f));
-            world.SetPaused(false); world.enabled=false;
+            world.enabled=false;
 
             InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D)); InputSystem.Update();
             world.SimulateOnce();
@@ -119,7 +99,6 @@ namespace CrashKombat.Characters.Tests
             Assert.Greater(mover.Motor.Position.x,-.45f);
             Assert.Greater(opponent.Motor.Position.x,.45f);
             Assert.AreEqual(CharacterState.Unbalanced,opponent.Machine.State);
-            world.SetPaused(true); world.enabled=true;
             yield return null;
         }
 
@@ -129,7 +108,7 @@ namespace CrashKombat.Characters.Tests
             var left=world.Actors[0]; var right=world.Actors[1];
             left.ResetCharacter(new Vector2(-.525f,1.4f));
             right.ResetCharacter(new Vector2(.525f,1.4f));
-            world.SetPaused(false); world.enabled=false;
+            world.enabled=false;
 
             InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D,Key.LeftArrow)); InputSystem.Update();
             world.SimulateOnce();
@@ -139,7 +118,6 @@ namespace CrashKombat.Characters.Tests
             Assert.Greater(left.Motor.Position.x,-.525f);
             Assert.Less(right.Motor.Position.x,.525f);
             Assert.AreEqual(1f,right.Motor.Position.x-left.Motor.Position.x,.001f);
-            world.SetPaused(true); world.enabled=true;
             yield return null;
         }
 
@@ -148,7 +126,7 @@ namespace CrashKombat.Characters.Tests
             var left=world.Actors[0]; var right=world.Actors[1];
             left.ResetCharacter(new Vector2(-.525f,1.4f));
             right.ResetCharacter(new Vector2(.525f,1.4f));
-            world.SetPaused(false); world.enabled=false;
+            world.enabled=false;
 
             left.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Right,true,.02)},.02);
             right.Machine.Step(0,new[]{new CharacterInputEvent(CharacterButton.Left,true,.02)},.02);
@@ -177,7 +155,6 @@ namespace CrashKombat.Characters.Tests
             Assert.AreEqual(CharacterState.Grappling,right.Machine.State,"both players must enter the second grapple");
 
             world.ResetAll();
-            world.SetPaused(true); world.enabled=true;
             yield return null;
         }
 
@@ -228,20 +205,20 @@ namespace CrashKombat.Characters.Tests
             }
         }
 
-        [UnityTest] public IEnumerator AnimationFreezesWhilePausedAndTracksSingleStepAndReset()
+        [UnityTest] public IEnumerator AnimationTracksSimulationTicksAndReset()
         {
             var actor = world.Actors[0]; var pose = actor.transform.Find("Pose");
             var animator = pose.GetComponent<Animator>();
             var renderer = pose.GetComponent<SpriteRenderer>();
             actor.ResetCharacter();
-            for(int i=0;i<12;i++) world.SingleStep();
+            for(int i=0;i<12;i++) world.SimulateOnce();
             yield return null;
             float progress = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
             Sprite frame = renderer.sprite;
             yield return new WaitForSecondsRealtime(.1f);
             Assert.AreEqual(progress,animator.GetCurrentAnimatorStateInfo(0).normalizedTime,.0001f);
             Assert.AreEqual(frame,renderer.sprite);
-            world.SingleStep(); yield return null;
+            world.SimulateOnce(); yield return null;
             Assert.Greater(animator.GetCurrentAnimatorStateInfo(0).normalizedTime,progress);
             actor.ResetCharacter(); yield return null;
             Assert.AreEqual(0,animator.GetCurrentAnimatorStateInfo(0).normalizedTime,.0001f);

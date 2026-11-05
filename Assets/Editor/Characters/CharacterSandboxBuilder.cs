@@ -70,7 +70,6 @@ namespace CrashKombat.Characters.Editor
                 if (!File.Exists(prefabPath)) PrefabUtility.SaveAsPrefabAssetAndConnect(go,prefabPath,InteractionMode.AutomatedAction);
             }
             var world = new GameObject("Character World",typeof(CharacterWorld)).GetComponent<CharacterWorld>(); world.Configure(actors);
-            new GameObject("Character Debug Panel",typeof(CharacterDebugPanel)).GetComponent<CharacterDebugPanel>().Configure(world,controls);
             EditorSceneManager.SaveScene(scene,ScenePath);
             AssetDatabase.SaveAssets();
             // Keep existing unsaved scene state intact while generating the dedicated sandbox.
