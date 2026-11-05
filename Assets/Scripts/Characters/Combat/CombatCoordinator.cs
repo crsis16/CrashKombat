@@ -244,9 +244,6 @@ namespace CrashKombat.Combat
                     break;
             }
 
-            string line = $"B {value}";
-            source?.LogCombatEvent(line);
-            if (target && target != source) target.LogCombatEvent(line);
             CombatEvent?.Invoke(value);
         }
 

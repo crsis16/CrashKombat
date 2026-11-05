@@ -24,7 +24,7 @@ namespace CrashKombat.Characters
             spriteRenderer = visual.GetComponent<SpriteRenderer>();
             if (!animator) animator = visual.GetComponent<Animator>();
             if (!animator || !animator.runtimeAnimatorController) return;
-            // The simulation owns time, including pause, slow motion and debug single steps.
+            // The simulation owns animation time so poses stay synchronized with character state.
             animator.speed = 0;
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;

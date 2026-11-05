@@ -17,7 +17,7 @@ namespace CrashKombat.Characters
         private Vector2 spawn;
         private CharacterInputSource input;
         private readonly List<CharacterInputEvent> events = new List<CharacterInputEvent>();
-        private bool suspended, focused = true;
+        private bool focused = true;
 
         public CharacterMachine Machine { get; private set; }
         public CharacterMotor Motor { get; private set; }
@@ -27,7 +27,6 @@ namespace CrashKombat.Characters
         public event Action<CharacterSnapshot> SnapshotUpdated;
         public event Action<CharacterActor, double> GrappleAttackPressed;
         public event Action<CharacterActor> GrappleBackstepRequested;
-        public event Action<string> DebugEvent;
 
         private void Awake() { if (tuning && controls) Initialize(playerId, tuning, controls); }
 
@@ -39,10 +38,6 @@ namespace CrashKombat.Characters
             controls = actionAsset; Motor = GetComponent<CharacterMotor>();
             Motor.Teleport(spawn);
             Machine = new CharacterMachine(id, tuning, spawn);
-            Machine.StateChanged += (from, to) => DebugEvent?.Invoke($"P{id} {from} -> {to}");
-            Machine.AttackStarted += action => DebugEvent?.Invoke($"P{id} attack #{action} started");
-            Machine.AttackEnded += action => DebugEvent?.Invoke($"P{id} attack #{action} ended");
-            Machine.DecisionLogged += message => DebugEvent?.Invoke($"P{id} {message}");
             Machine.GrappleAttackPressed += time => GrappleAttackPressed?.Invoke(this, time);
             Machine.GrappleBackstepRequested += () => GrappleBackstepRequested?.Invoke(this);
             input = new CharacterInputSource(actionAsset, id);
@@ -69,14 +64,6 @@ namespace CrashKombat.Characters
             Machine.CommitPosition(Motor.Apply(this, position));
             SnapshotUpdated?.Invoke(Snapshot);
             return Machine.Position;
-        }
-
-        public void LogCombatEvent(string message) => DebugEvent?.Invoke(message);
-
-        public void SetInputSuspended(bool value)
-        {
-            if (suspended == value) return;
-            suspended = value; Machine?.SuspendInputGestures(); UpdateReception();
         }
 
         public void SetControlsEnabled(bool enabled)
@@ -113,7 +100,7 @@ namespace CrashKombat.Characters
         private void OnEnable() => UpdateReception();
         private void OnDisable() { Machine?.SuspendInputGestures(); input?.SetReceiving(false); }
         private void UpdateReception()
-        { input?.SetReceiving(isActiveAndEnabled && focused && !suspended && Machine.ControlsEnabled); }
+        { input?.SetReceiving(isActiveAndEnabled && focused && Machine.ControlsEnabled); }
         private void OnDestroy()
         {
             input?.Dispose();
