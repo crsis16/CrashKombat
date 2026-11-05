@@ -12,6 +12,10 @@ namespace CrashKombat.Characters
         [SerializeField] private int playerId = 1;
         [SerializeField] private CharacterTuning tuning;
         [SerializeField] private InputActionAsset controls;
+        [Header("Device assignment")]
+        [SerializeField] private bool useKeyboard = true;
+        [Tooltip("-1 disables gamepad. Assign different indices to the two players (0 = first connected pad).")]
+        [SerializeField, Min(-1)] private int gamepadIndex = -1;
         [SerializeField, InspectorName("Spawn Position")]
         [Tooltip("World-space position used when the character initializes or resets.")]
         private Vector2 spawn;
@@ -27,6 +31,8 @@ namespace CrashKombat.Characters
         public event Action<CharacterSnapshot> SnapshotUpdated;
         public event Action<CharacterActor, double> GrappleAttackPressed;
         public event Action<CharacterActor> GrappleBackstepRequested;
+        public event Action<int> AttackStarted;
+        public event Action<int> AttackEnded;
 
         private void Awake() { if (tuning && controls) Initialize(playerId, tuning, controls); }
 
@@ -40,7 +46,10 @@ namespace CrashKombat.Characters
             Machine = new CharacterMachine(id, tuning, spawn);
             Machine.GrappleAttackPressed += time => GrappleAttackPressed?.Invoke(this, time);
             Machine.GrappleBackstepRequested += () => GrappleBackstepRequested?.Invoke(this);
+            Machine.AttackStarted += idValue => AttackStarted?.Invoke(idValue);
+            Machine.AttackEnded += idValue => AttackEnded?.Invoke(idValue);
             input = new CharacterInputSource(actionAsset, id);
+            RefreshDevices();
             UpdateReception();
         }
 
@@ -83,7 +92,7 @@ namespace CrashKombat.Characters
 
         // B integration: duration/displacement are decisions made by the combat module.
         public void ApplyReaction(CharacterState state, Vector2 displacement, float seconds)
-        { Machine.ApplyReaction(state, displacement, seconds); UpdateReception(); }
+        { Machine.ApplyReaction(state, displacement, seconds); }
         public void EnterGrapple() { Machine.EnterGrapple(); UpdateReception(); }
         public void ExitGrapple()
         {
@@ -94,11 +103,37 @@ namespace CrashKombat.Characters
         public void QueueGrappleMotion(Vector2 displacement) => Machine.QueueGrappleMotion(displacement);
         public void ResolveGrappleBackstep(bool approved) => Machine.ResolveGrappleBackstep(approved);
         public void EndAttack() => Machine.EndAttack();
+        public void ConfirmAttackContact() => Machine.ConfirmAttackContact();
+
+        private void RefreshDevices()
+        {
+            if (input == null) return;
+            var devices = new List<InputDevice>();
+            if (useKeyboard && Keyboard.current != null) devices.Add(Keyboard.current);
+            if (gamepadIndex >= 0 && gamepadIndex < Gamepad.all.Count) devices.Add(Gamepad.all[gamepadIndex]);
+            input.SetDevices(devices.ToArray());
+        }
+
+        public void SetInputDevices(bool keyboard, int padIndex)
+        {
+            useKeyboard = keyboard; gamepadIndex = Mathf.Max(-1, padIndex);
+            Machine?.SuspendInputGestures(); RefreshDevices();
+        }
+
+        private void OnDeviceChange(InputDevice device, InputDeviceChange change)
+        {
+            if (!(device is Keyboard) && !(device is Gamepad)) return;
+            if (change != InputDeviceChange.Added && change != InputDeviceChange.Removed &&
+                change != InputDeviceChange.Disconnected && change != InputDeviceChange.Reconnected) return;
+            Machine?.SuspendInputGestures(); RefreshDevices();
+        }
 
         private void OnApplicationFocus(bool value)
         { focused = value; Machine?.SuspendInputGestures(); UpdateReception(); }
-        private void OnEnable() => UpdateReception();
-        private void OnDisable() { Machine?.SuspendInputGestures(); input?.SetReceiving(false); }
+        private void OnEnable()
+        { InputSystem.onDeviceChange += OnDeviceChange; RefreshDevices(); UpdateReception(); }
+        private void OnDisable()
+        { InputSystem.onDeviceChange -= OnDeviceChange; Machine?.SuspendInputGestures(); input?.SetReceiving(false); }
         private void UpdateReception()
         { input?.SetReceiving(isActiveAndEnabled && focused && Machine.ControlsEnabled); }
         private void OnDestroy()

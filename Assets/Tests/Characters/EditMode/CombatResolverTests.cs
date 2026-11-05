@@ -12,6 +12,9 @@ public sealed class BCombatResolverTests
     public void SetUp()
     {
         config = ScriptableObject.CreateInstance<BCombatConfig>();
+        // These fixtures exercise the original single-speed-win rules; new tuning has its own regression below.
+        config.grappleSpeedWinsRequired = 1;
+        config.grappleResponseWindow = .25f;
         resolver = new BCombatResolver(config);
     }
 
@@ -30,6 +33,37 @@ public sealed class BCombatResolverTests
         resolver.ResolveAttackPair(attacker, defender);
 
         Assert.That(resolver.GetOrCreateState(2).Balance, Is.EqualTo(15f).Within(0.001f));
+    }
+
+    [Test]
+    public void EvadingDefenderDoesNotConsumeAttackAndCanBeHitAfterWindow()
+    {
+        var attacker = Snapshot(1, 0f, true, 99, 0f, 1f);
+        var defender = Snapshot(2, .5f, false, 0, 0f, 0f);
+        defender.isEvading = true;
+        resolver.ResolveAttackPair(attacker, defender);
+        Assert.AreEqual(0f, resolver.GetOrCreateState(2).Balance);
+        defender.isEvading = false;
+        resolver.ResolveAttackPair(attacker, defender);
+        Assert.AreEqual(15f, resolver.GetOrCreateState(2).Balance);
+    }
+
+    [Test]
+    public void TwoSpeedWinsAreRequiredAndProgressResetsForNextGrapple()
+    {
+        config.grappleSpeedWinsRequired = 2;
+        StartDefaultGrapple();
+        int pushes = 0;
+        resolver.EventRaised += e => { if (e.type == BCombatEventType.GrapplePush) pushes++; };
+        resolver.SubmitGrapplePress(1,0f); resolver.SubmitGrapplePress(2,.05f);
+        resolver.SubmitGrapplePress(1,.1f); resolver.SubmitGrapplePress(2,.2f);
+        Assert.AreEqual(0,pushes);
+        Assert.AreEqual(2,resolver.GetGrappleProgress(1).Presses);
+        resolver.SubmitGrapplePress(1,.205f);
+        Assert.AreEqual(1,pushes);
+        Assert.AreEqual(1,resolver.GetGrappleProgress(1).LeaderId);
+        resolver.ResetAll();
+        Assert.IsFalse(resolver.GetGrappleProgress(1).Active);
     }
 
     [Test]

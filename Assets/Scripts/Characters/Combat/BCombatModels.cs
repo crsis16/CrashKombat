@@ -57,6 +57,7 @@ namespace CrashKombat.Combat
         public BActionState actionState;
         public bool isStandingStill;
         public bool isRetreating;
+        public bool isEvading;
         public bool retreatStartedThisFrame;
         public bool forwardMoveActive;
 
@@ -98,6 +99,19 @@ namespace CrashKombat.Combat
         public override string ToString()
         {
             return $"{type}: {sourceId}->{targetId}, balance={balanceDelta:0.##}, knockback={knockbackDistance:0.##}, direction={directionSign}, knockdown={canKnockDown}";
+        }
+    }
+
+    public readonly struct GrappleProgress
+    {
+        public readonly bool Active;
+        public readonly int Presses, OpponentPresses, LeaderId, SpeedWinStreak;
+        public readonly float ResponseRemaining, EscapeResponseRemaining;
+        public GrappleProgress(bool active, int presses, int opponentPresses, int leaderId, int speedWinStreak,
+            float responseRemaining, float escapeResponseRemaining)
+        {
+            Active = active; Presses = presses; OpponentPresses = opponentPresses; LeaderId = leaderId;
+            SpeedWinStreak = speedWinStreak; ResponseRemaining = responseRemaining; EscapeResponseRemaining = escapeResponseRemaining;
         }
     }
 
