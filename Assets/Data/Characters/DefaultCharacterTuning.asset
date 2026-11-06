@@ -13,23 +13,28 @@ MonoBehaviour:
   m_Name: DefaultCharacterTuning
   m_EditorClassIdentifier: 
   moveSpeed: 3
-  longPressThreshold: 0.2
-  fullChargeTime: 1
-  pushStartup: 0.08
+  longPressThreshold: 0.17
+  fullChargeTime: 0.85
+  pushStartup: 0.07
   pushActive: 0.1
-  pushRecovery: 0.2
+  pushRecovery: 0.16
   cancelRecovery: 0.08
-  dashMinDistance: 0
+  dashMinDistance: 0.6
   dashMaxDistance: 3
-  dashMinDuration: 0.25
-  dashMaxDuration: 0.5
-  dashRecovery: 0.2
-  dashBrakeDuration: 0.12
-  doubleTapWindow: 0.25
-  backstepDistance: 1.2
-  backstepDuration: 0.15
-  backstepRecovery: 0.15
-  backstepCooldown: 1
+  dashMinDuration: 0.2
+  dashMaxDuration: 0.42
+  dashRecovery: 0.14
+  dashHitRecovery: 0.1
+  dashBrakeDuration: 0.1
+  doubleTapWindow: 0.2
+  backstepDistance: 1
+  backstepDuration: 0.13
+  backstepRecovery: 0.12
+  backstepCooldown: 0.7
+  backstepEvadeDuration: 0.1
+  attackBufferTime: 0.12
+  directionBufferTime: 0.08
+  actionCancelWindow: 0.06
   debugHitDuration: 0.25
   debugUnbalancedDuration: 0.6
   knockdownDuration: 1.2

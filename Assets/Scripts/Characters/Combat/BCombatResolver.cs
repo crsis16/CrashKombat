@@ -12,6 +12,21 @@ namespace CrashKombat.Combat
         private bool bodyContactLatched;
 
         public event Action<BCombatEvent> EventRaised;
+        public BCombatConfig Config => config;
+
+        public GrappleProgress GetGrappleProgress(int playerId)
+        {
+            if (!IsGrappling(playerId)) return default;
+            bool left = playerId == grapple.LeftId;
+            int leader = grapple.CurrentLeaderId != 0 ? grapple.CurrentLeaderId : grapple.PendingLeaderId;
+            float response = grapple.PendingLeaderId == 0 ? 0f :
+                Mathf.Max(0f, config.grappleResponseWindow - (grapple.CurrentTime - grapple.PendingLeaderAt));
+            float escape = grapple.PendingRetreatId == 0 ? 0f :
+                Mathf.Max(0f, config.grappleSimultaneousRetreatWindow - (grapple.CurrentTime - grapple.PendingRetreatAt));
+            return new GrappleProgress(true, left ? grapple.LeftPresses : grapple.RightPresses,
+                left ? grapple.RightPresses : grapple.LeftPresses, leader,
+                grapple.LastSpeedLeaderId == playerId ? grapple.SpeedLeaderStreak : 0, response, escape);
+        }
 
         public BCombatResolver(BCombatConfig config)
         {
@@ -112,6 +127,10 @@ namespace CrashKombat.Combat
             attackerState.BeginAttack(attacker.attackId);
 
             if (!IsInReach(attacker, defender))
+                return events;
+
+            // Do not consume the action's hit registration while the defender is evading.
+            if (defender.isEvading)
                 return events;
 
             if (!attackerState.TryRegisterHit(defender.id))

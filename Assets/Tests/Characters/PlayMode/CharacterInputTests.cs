@@ -12,15 +12,25 @@ namespace CrashKombat.Characters.Tests
     {
         private Keyboard keyboard;
         private CharacterInputSource p1,p2;
+        private InputSettings originalSettings, testSettings;
         private readonly List<CharacterInputEvent> events = new List<CharacterInputEvent>();
         [SetUp] public void Setup()
         {
+            originalSettings=InputSystem.settings;
+            testSettings=Object.Instantiate(originalSettings);
+            testSettings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            testSettings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            InputSystem.settings=testSettings;
             keyboard = InputSystem.AddDevice<Keyboard>();
             var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>("Assets/Input/CharacterControls.inputactions");
             p1 = new CharacterInputSource(asset,1,keyboard); p2 = new CharacterInputSource(asset,2,keyboard);
             p1.SetReceiving(true); p2.SetReceiving(true); InputSystem.Update();
         }
-        [TearDown] public void Teardown() { p1?.Dispose(); p2?.Dispose(); if(keyboard!=null) InputSystem.RemoveDevice(keyboard); }
+        [TearDown] public void Teardown()
+        {
+            p1?.Dispose(); p2?.Dispose(); if(keyboard!=null) InputSystem.RemoveDevice(keyboard);
+            InputSystem.settings=originalSettings; if(testSettings) Object.Destroy(testSettings);
+        }
         private void Keys(params Key[] keys) { InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys)); InputSystem.Update(); }
 
         [Test] public void SharedKeyboardBindingsAreIndependent()
@@ -53,6 +63,26 @@ namespace CrashKombat.Characters.Tests
         }
         [Test] public void OppositeDirectionsRemainAvailableForNeutralRule()
         { Keys(Key.A,Key.D); p1.DrainTo(events); Assert.AreEqual(2,events.Count); Assert.IsTrue(p1.LeftPressed&&p1.RightPressed); }
+
+        [Test] public void AssignedGamepadsDoNotControlTheOtherPlayerAndAnalogStickWorks()
+        {
+            var first=InputSystem.AddDevice<Gamepad>(); var second=InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                p1.SetDevices(new InputDevice[]{first}); p2.SetDevices(new InputDevice[]{second});
+                InputSystem.Update();
+                InputSystem.QueueStateEvent(first,new GamepadState {leftStick=new Vector2(.9f,0)}.WithButton(GamepadButton.South));
+                InputSystem.Update(); p1.DrainTo(events);
+                Assert.IsTrue(events.Exists(e=>e.Button==CharacterButton.Right && e.Pressed));
+                Assert.IsTrue(events.Exists(e=>e.Button==CharacterButton.Attack && e.Pressed));
+                p2.DrainTo(events); Assert.IsEmpty(events);
+                InputSystem.QueueStateEvent(second,new GamepadState().WithButton(GamepadButton.East));
+                InputSystem.Update(); p2.DrainTo(events);
+                Assert.IsTrue(events.Exists(e=>e.Button==CharacterButton.Backstep && e.Pressed));
+                p1.DrainTo(events); Assert.IsEmpty(events);
+            }
+            finally { InputSystem.RemoveDevice(first); InputSystem.RemoveDevice(second); }
+        }
     }
 }
 

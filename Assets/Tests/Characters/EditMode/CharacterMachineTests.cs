@@ -9,7 +9,19 @@ namespace CrashKombat.Characters.Tests
         private CharacterTuning tuning;
         private CharacterMachine machine;
         private static CharacterInputEvent E(CharacterButton button, bool down, double time) => new CharacterInputEvent(button,down,time);
-        [SetUp] public void Setup() { tuning = ScriptableObject.CreateInstance<CharacterTuning>(); machine = new CharacterMachine(1,tuning,Vector2.zero); }
+        [SetUp] public void Setup()
+        {
+            // Explicit fixture values keep timing/geometry regression tests independent of playtest tuning.
+            tuning = ScriptableObject.CreateInstance<CharacterTuning>();
+            tuning.longPressThreshold=.2f; tuning.fullChargeTime=1f;
+            tuning.pushStartup=.08f; tuning.pushActive=.1f; tuning.pushRecovery=.2f;
+            tuning.dashMinDistance=2f; tuning.dashMaxDistance=6f;
+            tuning.dashMinDuration=.25f; tuning.dashMaxDuration=.5f; tuning.dashRecovery=.2f;
+            tuning.dashBrakeDuration=.12f;
+            tuning.doubleTapWindow=.25f; tuning.backstepDistance=1.2f;
+            tuning.backstepDuration=.15f; tuning.backstepRecovery=.15f; tuning.backstepCooldown=1f;
+            machine = new CharacterMachine(1,tuning,Vector2.zero);
+        }
         [TearDown] public void Teardown() => Object.DestroyImmediate(tuning);
         private void Input(double now, params CharacterInputEvent[] events) => machine.Step(0,events,now);
         private void Advance(float seconds) => machine.Step(seconds);
@@ -138,11 +150,74 @@ namespace CrashKombat.Characters.Tests
             Assert.AreEqual(CharacterState.Idle,machine.State); Assert.AreEqual(-1,machine.Position.x,.0001f);
             Assert.AreEqual(0,machine.ActionId);
         }
-        [Test] public void AttackDuringRecoveryIsNotBuffered()
+        [Test] public void AttackBufferedTooEarlyExpiresDuringRecovery()
         {
             machine.ApplyReaction(CharacterState.Hit,Vector2.zero,.25f);
             Input(.1,E(CharacterButton.Attack,true,.1)); Advance(.3f);
             Input(.5,E(CharacterButton.Attack,false,.5)); Assert.AreEqual(CharacterState.Idle,machine.State);
+        }
+        [Test] public void AttackPressedAndReleasedNearRecoveryEndUsesBuffer()
+        {
+            machine.ApplyReaction(CharacterState.Hit,Vector2.zero,.25f);
+            Advance(.20f);
+            Input(.20,E(CharacterButton.Attack,true,.20));
+            Input(.21,E(CharacterButton.Attack,false,.21));
+            Advance(.05f);
+            Assert.AreEqual(CharacterState.Pushing,machine.State);
+        }
+        [Test] public void PushCanCancelIntoAttackDuringConfiguredTailWindow()
+        {
+            tuning.actionCancelWindow=.06f;
+            Input(.05,E(CharacterButton.Attack,true,0),E(CharacterButton.Attack,false,.05));
+            Advance(.33f);
+            Assert.AreEqual(CharacterState.Pushing,machine.State);
+            Assert.LessOrEqual(machine.StateRemaining,tuning.actionCancelWindow+.0001f);
+            Input(.39,E(CharacterButton.Attack,true,.39));
+            Assert.AreEqual(CharacterState.AttackPending,machine.State);
+        }
+        [Test] public void HeldMovementCancelsPushOnlyInItsTail()
+        {
+            Input(.05,E(CharacterButton.Attack,true,0),E(CharacterButton.Attack,false,.05),E(CharacterButton.Right,true,.05));
+            Advance(.30f);
+            Assert.AreEqual(CharacterState.Pushing,machine.State);
+            Advance(.04f);
+            Assert.AreEqual(CharacterState.Moving,machine.State);
+            Assert.Greater(machine.Position.x,0f);
+        }
+        [Test] public void WhiffKeepsEntireDashRecoveryWhileContactUsesShortRecovery()
+        {
+            Dash(1); Input(1.01,E(CharacterButton.Right,true,1.01));
+            Advance(.65f);
+            Assert.AreEqual(CharacterState.Recovering,machine.State);
+            float stopped = machine.Position.x; Advance(.01f);
+            Assert.AreEqual(stopped,machine.Position.x);
+            machine.Reset(Vector2.zero); Dash(1); machine.ConfirmAttackContact();
+            Assert.AreEqual(tuning.dashHitRecovery,machine.StateRemaining,.0001f);
+        }
+        [Test] public void ReactionCannotCancelAndResetClearsBufferedTap()
+        {
+            machine.ApplyReaction(CharacterState.Hit,Vector2.zero,.25f); Advance(.20f);
+            Input(.21,E(CharacterButton.Attack,true,.21),E(CharacterButton.Right,true,.21));
+            Input(.22,E(CharacterButton.Attack,false,.22));
+            Assert.AreEqual(CharacterState.Hit,machine.State);
+            machine.Reset(Vector2.zero); Advance(.1f);
+            Assert.AreEqual(CharacterState.Idle,machine.State);
+        }
+        [Test] public void BufferedHeldAttackStartsChargeClockWhenRecoveryEnds()
+        {
+            machine.ApplyReaction(CharacterState.Hit,Vector2.zero,.25f); Advance(.20f);
+            Input(.21,E(CharacterButton.Attack,true,.21)); Advance(.06f);
+            Assert.AreEqual(CharacterState.AttackPending,machine.State);
+            Assert.Less(machine.Charge01,.02f);
+        }
+        [Test] public void BackstepButtonUsesCooldownAndBriefEvasion()
+        {
+            Input(0,E(CharacterButton.Backstep,true,0));
+            Assert.AreEqual(CharacterState.Backstepping,machine.State); Assert.IsTrue(machine.IsEvading);
+            Advance(.11f); Assert.IsFalse(machine.IsEvading);
+            Input(.12,E(CharacterButton.Backstep,false,.12)); Advance(.3f);
+            Input(.43,E(CharacterButton.Backstep,true,.43));
+            Assert.AreEqual(CharacterState.Idle,machine.State); Assert.Greater(machine.BackstepCooldown,0);
         }
         [Test] public void KnockdownAutomaticallyRecoversWithoutDefeat()
         {

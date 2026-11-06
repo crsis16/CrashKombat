@@ -31,6 +31,15 @@
           "processors": "",
           "interactions": "",
           "initialStateCheck": true
+        },
+        {
+          "name": "Backstep",
+          "type": "Button",
+          "id": "93022355-6f3c-41a3-95a2-4c24b781bf8c",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
         }
       ],
       "bindings": [
@@ -66,6 +75,83 @@
           "action": "Attack",
           "isComposite": false,
           "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "108d5ac6-7a72-4129-9b29-a697d3f8c7df",
+          "path": "<Gamepad>/dpad/left",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Left",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "8d2218b8-5acb-4258-87e4-2808428c8550",
+          "path": "<Gamepad>/leftStick/left",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Left",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "b8ebfed4-54eb-4bea-a9f6-4b96e6e58665",
+          "path": "<Gamepad>/dpad/right",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Right",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "c543439f-5f16-4b86-bd25-46769409b474",
+          "path": "<Gamepad>/leftStick/right",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Right",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "8772c33d-d93b-48d6-a389-00c40be4af0a",
+          "path": "<Gamepad>/buttonSouth",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Attack",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "0ff528dc-e2f5-4379-8fd4-f251ff6eca3a",
+          "path": "<Gamepad>/buttonEast",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Backstep",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "92173b2b-7653-473b-8684-f515805a675a",
+          "path": "<Keyboard>/s",
+          "interactions": "",
+          "processors": "",
+          "groups": "Keyboard",
+          "action": "Backstep",
+          "isComposite": false,
+          "isPartOfComposite": false
         }
       ]
     },
@@ -95,6 +181,15 @@
           "name": "Attack",
           "type": "Button",
           "id": "b1000002-0000-4000-8000-000000000003",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
+        },
+        {
+          "name": "Backstep",
+          "type": "Button",
+          "id": "c6c9c265-6b35-486e-88e0-7ef815a7eaa6",
           "expectedControlType": "Button",
           "processors": "",
           "interactions": "",
@@ -132,6 +227,83 @@
           "processors": "",
           "groups": "Keyboard",
           "action": "Attack",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "8c43b74e-eda8-423d-803e-c3e944246b03",
+          "path": "<Gamepad>/dpad/left",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Left",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "c56ce3f8-2bb3-4a4f-9c46-137f8c2e492e",
+          "path": "<Gamepad>/leftStick/left",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Left",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "65eda9b7-b78c-4bdd-a4da-dcc926d86da4",
+          "path": "<Gamepad>/dpad/right",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Right",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "b3ab435b-7951-4d9d-9948-e7df40d8b0cc",
+          "path": "<Gamepad>/leftStick/right",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Right",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "1ea3062e-239a-4adf-9cab-7fc3438a217f",
+          "path": "<Gamepad>/buttonSouth",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Attack",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "4bbe78fe-f1c6-4def-805d-831a68958a89",
+          "path": "<Gamepad>/buttonEast",
+          "interactions": "",
+          "processors": "",
+          "groups": "Gamepad",
+          "action": "Backstep",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "b810c97d-1d5e-49a9-a1b9-5336a6486971",
+          "path": "<Keyboard>/downArrow",
+          "interactions": "",
+          "processors": "",
+          "groups": "Keyboard",
+          "action": "Backstep",
           "isComposite": false,
           "isPartOfComposite": false
         }
