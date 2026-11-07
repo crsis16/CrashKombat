@@ -21,6 +21,14 @@ public class MatchIntegrationManager : MonoBehaviour
     // 倒计时文字
     public TMP_Text timerText;
 
+    [SerializeField] private TMP_Text resultText;
+    [SerializeField] private CanvasGroup resultGroup;
+    [SerializeField] private UnityEngine.UI.Button restartButton;
+    [SerializeField] private TMP_Text roundCountdownText;
+    [SerializeField, Range(0, 5)] private int countdownSeconds = 3;
+    private bool isCountingDown;
+    private int lastRoundWinner;
+
     // 加时缩圈速度：每侧每秒移动的距离
     public float overtimeShrinkSpeed = 0.5f;
 
@@ -82,11 +90,12 @@ public class MatchIntegrationManager : MonoBehaviour
         }
 
         timeRemaining = roundDuration;
+        StartCoroutine(RoundCountdown());
     }
 
     private void Update()
     {
-        if (roundFinished)
+        if (roundFinished || isCountingDown)
         {
             return;
         }
@@ -145,19 +154,42 @@ public class MatchIntegrationManager : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (timerText == null)
+        if (timerText != null)
         {
-            return;
+            timerText.text = isOvertime ? "OT"
+                : Mathf.CeilToInt(timeRemaining).ToString();
         }
+        UpdateResultDisplay();
+    }
 
-        if (isOvertime)
+    private void UpdateResultDisplay()
+    {
+        bool showRestart = matchFinished || timeExpired;
+        if (restartButton && restartButton.gameObject.activeSelf != showRestart)
+            restartButton.gameObject.SetActive(showRestart);
+        bool showResult = roundFinished;
+        if (resultGroup) resultGroup.alpha = showResult ? 1f : 0f;
+        if (!resultText) return;
+        resultText.enabled = showResult;
+        if (!showResult) return;
+
+        if (timeExpired)
         {
-            timerText.text = "OT";
+            resultText.color = Color.white;
+            resultText.text = "ROUND STOPPED\nPLEASE RESTART";
+        }
+        else if (lastRoundWinner == 0)
+        {
+            resultText.color = Color.white;
+            resultText.text = "DRAW\nREPLAYING ROUND";
         }
         else
         {
-            timerText.text =
-                Mathf.CeilToInt(timeRemaining).ToString();
+            resultText.color = lastRoundWinner == 1
+                ? new Color(1f, 0.45f, 0.35f, 1f)
+                : new Color(0.25f, 0.8f, 1f, 1f);
+            resultText.text = "PLAYER " + lastRoundWinner
+                + (matchFinished ? "\nMATCH WINNER" : "\nROUND WINNER");
         }
     }
 
@@ -268,6 +300,7 @@ public class MatchIntegrationManager : MonoBehaviour
     // winner：0 表示重赛，1 或 2 表示对应玩家获胜
     private void FinishRound(string result, int winner)
     {
+        lastRoundWinner = winner;
         roundFinished = true;
 
         SetPlayerControls(false);
@@ -317,10 +350,41 @@ public class MatchIntegrationManager : MonoBehaviour
         timeExpired = false;
         isOvertime = false;
         roundFinished = false;
+        lastRoundWinner = 0;
 
-        SetPlayerControls(true);
+        StartCoroutine(RoundCountdown());
 
         Debug.Log("新一局开始！");
+    }
+
+    private IEnumerator RoundCountdown()
+    {
+        isCountingDown = true;
+        SetPlayerControls(false);
+
+        // Initialization can finish after the match manager's Start callback.
+        while (player1.Machine == null || player2.Machine == null
+            || player1.Motor == null || player2.Motor == null)
+            yield return null;
+        SetPlayerControls(false);
+
+        for (int count = Mathf.Clamp(countdownSeconds, 0, 5); count > 0; count--)
+        {
+            if (roundCountdownText)
+            {
+                roundCountdownText.text = count.ToString();
+                roundCountdownText.enabled = true;
+            }
+            yield return new WaitForSeconds(1f);
+        }
+
+        if (roundCountdownText)
+        {
+            roundCountdownText.enabled = false;
+            roundCountdownText.text = string.Empty;
+        }
+        SetPlayerControls(true);
+        isCountingDown = false;
     }
 
     private void SetPlayerControls(bool controlsEnabled)
@@ -342,7 +406,7 @@ public class MatchIntegrationManager : MonoBehaviour
         }
 
         // 整场结束或战斗状态读取失败时显示按钮
-        if (matchFinished || timeExpired)
+        if ((matchFinished || timeExpired) && !restartButton)
         {
             float width = 180f;
             float height = 50f;
@@ -361,6 +425,15 @@ public class MatchIntegrationManager : MonoBehaviour
         }
     }
 
+    public void RestartMatchFromUI()
+    {
+        if (matchFinished || timeExpired)
+        {
+            RestartMatch();
+            UpdateResultDisplay();
+        }
+    }
+
     private void RestartMatch()
     {
         player1Wins = 0;
@@ -375,8 +448,9 @@ public class MatchIntegrationManager : MonoBehaviour
         timeExpired = false;
         isOvertime = false;
         roundFinished = false;
+        lastRoundWinner = 0;
 
-        SetPlayerControls(true);
+        StartCoroutine(RoundCountdown());
 
         Debug.Log("整场比赛重新开始，比分 0 : 0");
     }
