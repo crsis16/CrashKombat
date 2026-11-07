@@ -28,6 +28,7 @@ namespace CrashKombat.Characters
         public readonly AttackPhase AttackPhase;
         public readonly Vector2 Position, Velocity;
         public readonly float Charge01, AttackStrength, BackstepCooldown, StateRemaining;
+        public readonly float PushAnimationProgress;
         public readonly float AttackBufferRemaining, DirectionBufferRemaining, LastInputLatency;
         public readonly bool IsEvading;
         public readonly bool LeftHeld, RightHeld, AttackHeld, ControlsEnabled;
@@ -35,6 +36,7 @@ namespace CrashKombat.Characters
         {
             PlayerId = machine.PlayerId; Facing = machine.Facing; ActionId = machine.ActionId;
             State = machine.State; AttackPhase = machine.Phase;
+            PushAnimationProgress = machine.PushAnimationProgress;
             Position = machine.Position; Velocity = machine.Velocity;
             Charge01 = machine.Charge01; AttackStrength = machine.AttackStrength;
             BackstepCooldown = machine.BackstepCooldown; StateRemaining = machine.StateRemaining;

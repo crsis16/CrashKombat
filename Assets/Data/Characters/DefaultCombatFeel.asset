@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7b8a3d8a162378e4083a537c1c945f20, type: 3}
   m_Name: DefaultCombatFeel
-  m_EditorClassIdentifier:
+  m_EditorClassIdentifier: 
   shortChargeThreshold: 0.17
   maxChargeTime: 0.85
   clashTolerance: 0.1
@@ -42,7 +42,7 @@ MonoBehaviour:
   grappleFullLaunchDistance: 3
   fullBalanceLaunchDistance: 3
   hitstopHitDuration: 0.035
-  hitstopChargeDuration: 0.06
+  hitstopChargeDuration: 0.09
   hitstopClashDuration: 0.06
   hitstopKnockdownDuration: 0.075
   hitstopGrapplePushDuration: 0.02

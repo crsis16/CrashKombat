@@ -31,6 +31,23 @@ namespace CrashKombat.Characters.Tests
         private void Retreat(double start)
         { Input(start+.1,E(CharacterButton.Left,true,start),E(CharacterButton.Left,false,start+.05),E(CharacterButton.Left,true,start+.1)); }
 
+        [TestCase(1d)]
+        [TestCase(5d)]
+        [TestCase(20d)]
+        public void OverchargeReleaseMovesDuringTheSameSimulationStep(double heldSeconds)
+        {
+            Input(0, E(CharacterButton.Attack, true, 0));
+            machine.Step(.02f, null, heldSeconds);
+            Assert.AreEqual(CharacterState.Charging, machine.State);
+            Assert.AreEqual(1f, machine.Charge01);
+            Vector2 before = machine.Position;
+            machine.Step(.02f, new[] { E(CharacterButton.Attack, false, heldSeconds) }, heldSeconds + .005);
+            Assert.AreEqual(CharacterState.Dashing, machine.State);
+            Assert.Greater(machine.Position.x, before.x, "Release must move this step without waiting for an animation");
+            Assert.AreEqual(tuning.dashMaxDistance / tuning.dashMaxDuration * .02f,
+                machine.Position.x - before.x, .0001f);
+        }
+
         [Test] public void ShortTapHasOneAttackAndThreePhases()
         {
             int started=0,ended=0; machine.AttackStarted += _ => started++; machine.AttackEnded += _ => ended++;
