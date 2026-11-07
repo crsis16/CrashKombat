@@ -35,6 +35,10 @@ public class MatchIntegrationManager : MonoBehaviour
     private int player1Wins;
     private int player2Wins;
 
+    public int Player1Wins => player1Wins;
+    public int Player2Wins => player2Wins;
+    [SerializeField] private bool showDebugScore = true;
+
     // 对局状态
     private bool roundFinished;
     private bool matchFinished;
@@ -328,11 +332,14 @@ public class MatchIntegrationManager : MonoBehaviour
     private void OnGUI()
     {
         // 临时比分显示
-        GUI.Box(
-            new Rect(20, 20, 200, 40),
-            "Player 1  " + player1Wins
-            + " : " + player2Wins + "  Player 2"
-        );
+        if (showDebugScore)
+        {
+            GUI.Box(
+                new Rect(20, 20, 200, 40),
+                "Player 1  " + player1Wins
+                + " : " + player2Wins + "  Player 2"
+            );
+        }
 
         // 整场结束或战斗状态读取失败时显示按钮
         if (matchFinished || timeExpired)
