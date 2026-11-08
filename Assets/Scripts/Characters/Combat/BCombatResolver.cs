@@ -129,9 +129,12 @@ namespace CrashKombat.Combat
             if (!IsInReach(attacker, defender))
                 return events;
 
-            // Do not consume the action's hit registration while the defender is evading.
             if (defender.isEvading)
+            {
+                if (attackerState.TryRegisterHit(defender.id))
+                    ResolveEvadedAttack(attackerState, attacker.id, defender.id, events);
                 return events;
+            }
 
             if (!attackerState.TryRegisterHit(defender.id))
                 return events;
@@ -513,19 +516,6 @@ namespace CrashKombat.Combat
             bool leftMoves = left.forwardMoveActive;
             BCombatantSnapshot mover = leftMoves ? left : right;
             BCombatantSnapshot blocker = leftMoves ? right : left;
-            BCombatantState blockerState = GetOrCreateState(blocker.id);
-            if (blockerState.IsDangerous)
-            {
-                Raise(new BCombatEvent(
-                    BCombatEventType.Knockdown,
-                    mover.id,
-                    blocker.id,
-                    0f,
-                    config.fullBalanceLaunchDistance,
-                    true,
-                    mover.facingSign));
-                return;
-            }
 
             Raise(new BCombatEvent(
                 BCombatEventType.BodyPush,
@@ -682,6 +672,21 @@ namespace CrashKombat.Combat
             }
 
             return false;
+        }
+
+        private void ResolveEvadedAttack(
+            BCombatantState attacker,
+            int attackerId,
+            int evaderId,
+            List<BCombatEvent> events)
+        {
+            float oldBalance = attacker.Balance;
+            attacker.Balance = Mathf.Clamp(attacker.Balance + config.evadePunishBalanceDamage, 0f, config.maxBalance);
+            attacker.RecoveryRemaining = config.recoveryLockDuration;
+            attacker.StandingStillTime = 0f;
+            UpdateDangerState(attacker, evaderId);
+            events.Add(Raise(new BCombatEvent(BCombatEventType.Whiff, attackerId, evaderId)));
+            events.Add(Raise(new BCombatEvent(BCombatEventType.BalanceChanged, evaderId, attackerId, attacker.Balance - oldBalance)));
         }
 
         private bool UpdateDangerState(BCombatantState state, int sourceId)

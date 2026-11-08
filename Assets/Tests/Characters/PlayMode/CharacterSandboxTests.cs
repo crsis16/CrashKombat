@@ -129,6 +129,37 @@ namespace CrashKombat.Characters.Tests
             yield return null;
         }
 
+        [UnityTest] public IEnumerator GrappleAttackPressDoesNotStartNormalAttackOrHit()
+        {
+            keyboard=InputSystem.AddDevice<Keyboard>();
+            var left=world.Actors[0]; var right=world.Actors[1];
+            left.ResetCharacter(new Vector2(-.525f,1.4f));
+            right.ResetCharacter(new Vector2(.525f,1.4f));
+            world.enabled=false;
+            int attackStarts=0, directHits=0;
+            left.AttackStarted += _=>attackStarts++;
+            world.CombatEvent += value =>
+            {
+                if(value.type==CrashKombat.Combat.BCombatEventType.Hit ||
+                   value.type==CrashKombat.Combat.BCombatEventType.Knockback ||
+                   value.type==CrashKombat.Combat.BCombatEventType.ClashEven ||
+                   value.type==CrashKombat.Combat.BCombatEventType.ClashOverpowered)
+                    directHits++;
+            };
+
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.D,Key.LeftArrow)); InputSystem.Update();
+            world.SimulateOnce();
+            Assert.AreEqual(CharacterState.Grappling,left.Machine.State);
+            Assert.AreEqual(CharacterState.Grappling,right.Machine.State);
+
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.W)); InputSystem.Update();
+            world.SimulateOnce();
+            Assert.AreEqual(CharacterState.Grappling,left.Machine.State);
+            Assert.AreEqual(0,attackStarts);
+            Assert.AreEqual(0,directHits);
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator GrappleCanRestartAfterAWinAndPlayersCanAttackAfterward()
         {
             var left=world.Actors[0]; var right=world.Actors[1];

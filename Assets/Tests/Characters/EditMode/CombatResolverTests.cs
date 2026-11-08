@@ -36,16 +36,43 @@ public sealed class BCombatResolverTests
     }
 
     [Test]
-    public void EvadingDefenderDoesNotConsumeAttackAndCanBeHitAfterWindow()
+    public void EvadingDefenderAvoidsAttackAndAddsBalanceToAttackerOnce()
     {
         var attacker = Snapshot(1, 0f, true, 99, 0f, 1f);
         var defender = Snapshot(2, .5f, false, 0, 0f, 0f);
         defender.isEvading = true;
         resolver.ResolveAttackPair(attacker, defender);
         Assert.AreEqual(0f, resolver.GetOrCreateState(2).Balance);
+        Assert.AreEqual(10f, resolver.GetOrCreateState(1).Balance);
         defender.isEvading = false;
         resolver.ResolveAttackPair(attacker, defender);
+        Assert.AreEqual(10f, resolver.GetOrCreateState(1).Balance);
+        Assert.AreEqual(0f, resolver.GetOrCreateState(2).Balance);
+
+        attacker.attackId++;
+        resolver.ResolveAttackPair(attacker, defender);
         Assert.AreEqual(15f, resolver.GetOrCreateState(2).Balance);
+    }
+
+    [Test]
+    public void EvadePunishCanEnterDangerWithoutLaunchingAttacker()
+    {
+        resolver.ResetCombatant(1, 95f);
+        var attacker = Snapshot(1, 0f, true, 99, 0f, 1f);
+        var defender = Snapshot(2, .5f, false, 0, 0f, 0f);
+        defender.isEvading = true;
+        int knockdowns = 0;
+        resolver.EventRaised += value =>
+        {
+            if (value.type == BCombatEventType.Knockdown && value.targetId == 1)
+                knockdowns++;
+        };
+
+        resolver.ResolveAttackPair(attacker, defender);
+
+        Assert.AreEqual(105f, resolver.GetOrCreateState(1).Balance);
+        Assert.IsTrue(resolver.GetOrCreateState(1).IsDangerous);
+        Assert.AreEqual(0, knockdowns);
     }
 
     [Test]
@@ -264,31 +291,34 @@ public sealed class BCombatResolverTests
     }
 
     [Test]
-    public void DangerousBodyPushUsesBigLaunchAndSafeBodyPushRemainsSmall()
+    public void ForwardMovementPushesDangerousAndSafeOpponentWithoutHitReaction()
     {
         resolver.ResetCombatant(2, 100f);
         BCombatantSnapshot left = Snapshot(1, 0f, false, 0, 0f, 0f);
         BCombatantSnapshot right = Snapshot(2, 0.25f, false, 0, 0f, 0f);
         left.forwardMoveActive = true;
-        int launches = 0;
         int pushes = 0;
+        int hitReactions = 0;
         resolver.EventRaised += value =>
         {
-            if (value.type == BCombatEventType.Knockdown && value.targetId == 2) launches++;
+            if ((value.type == BCombatEventType.Knockdown || value.type == BCombatEventType.Knockback) &&
+                value.targetId == 2) hitReactions++;
             if (value.type == BCombatEventType.BodyPush && value.targetId == 2) pushes++;
         };
 
         resolver.TryResolveBodyBlock(left, right, out _);
-        Assert.That(launches, Is.EqualTo(1));
-        Assert.That(pushes, Is.Zero);
+        Assert.That(pushes, Is.EqualTo(1));
+        Assert.That(hitReactions, Is.Zero);
+        Assert.That(resolver.GetOrCreateState(2).Balance, Is.EqualTo(100f));
 
         resolver.ResetCombatant(2, 99f);
         right.position.x = 1f;
         resolver.TryResolveBodyBlock(left, right, out _);
         right.position.x = 0.25f;
         resolver.TryResolveBodyBlock(left, right, out _);
-        Assert.That(launches, Is.EqualTo(1));
-        Assert.That(pushes, Is.EqualTo(1));
+        Assert.That(hitReactions, Is.Zero);
+        Assert.That(pushes, Is.EqualTo(2));
+        Assert.That(resolver.GetOrCreateState(2).Balance, Is.EqualTo(99f));
     }
 
     [Test]

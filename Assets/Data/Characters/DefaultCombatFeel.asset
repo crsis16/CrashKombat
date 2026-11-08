@@ -25,13 +25,14 @@ MonoBehaviour:
   strongSideRecoilMultiplier: 0.2
   protectionDuration: 0.25
   protectedKnockbackMultiplier: 0.5
+  evadePunishBalanceDamage: 10
   enableGrapple: 1
   grappleResponseWindow: 0.2
   grapplePushDistance: 0.8
   grappleMaxDuration: 0
   grappleSpeedTolerance: 0.04
   grappleSpeedWinsRequired: 2
-  grapplePressesToLaunch: 14
+  grapplePressesToLaunch: 10
   singleMoverPushDistance: 0.35
   grappleBalancePerSecond: 3
   grapplePushedBalanceBonusPerSecond: 4

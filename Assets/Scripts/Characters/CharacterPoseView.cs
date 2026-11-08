@@ -15,10 +15,61 @@ namespace CrashKombat.Characters
         private Quaternion baseRotation;
         private readonly Dictionary<string, AnimationClip> clips = new Dictionary<string, AnimationClip>();
         private readonly Dictionary<string, int> states = new Dictionary<string, int>();
+        private SpriteRenderer[] ringOutRenderers;
+        private int[] originalSortingOrders;
+        private float ringOutProgress = -1f;
+        private int ringOutSortingOrder;
+        private bool ringOutSortingActive;
         public void Configure(CharacterActor owner, Transform shape, Transform facingArrow, Transform bar)
         { actor = owner; visual = shape; arrow = facingArrow; chargeBar = bar; }
+
+        public void SetRingOutProgress(float progress, int sortingOrder)
+        {
+            ringOutProgress = Mathf.Clamp01(progress);
+            ringOutSortingOrder = sortingOrder;
+            CacheRingOutRenderers();
+            if (!ringOutSortingActive)
+            {
+                for (int i = 0; i < ringOutRenderers.Length; i++)
+                    originalSortingOrders[i] = ringOutRenderers[i] ? ringOutRenderers[i].sortingOrder : 0;
+                ringOutSortingActive = true;
+            }
+            ApplyRingOutSorting();
+        }
+
+        public void ClearRingOut()
+        {
+            ringOutProgress = -1f;
+            RestoreRingOutSorting();
+        }
+
+        public void RestoreRingOutSorting()
+        {
+            if (!ringOutSortingActive) return;
+            CacheRingOutRenderers();
+            for (int i = 0; i < ringOutRenderers.Length; i++)
+                if (ringOutRenderers[i]) ringOutRenderers[i].sortingOrder = originalSortingOrders[i];
+            ringOutSortingActive = false;
+        }
+
+        private void CacheRingOutRenderers()
+        {
+            if (ringOutRenderers != null) return;
+            ringOutRenderers = GetComponentsInChildren<SpriteRenderer>(true);
+            originalSortingOrders = new int[ringOutRenderers.Length];
+            for (int i = 0; i < ringOutRenderers.Length; i++)
+                originalSortingOrders[i] = ringOutRenderers[i] ? ringOutRenderers[i].sortingOrder : 0;
+        }
+
+        private void ApplyRingOutSorting()
+        {
+            for (int i = 0; i < ringOutRenderers.Length; i++)
+                if (ringOutRenderers[i]) ringOutRenderers[i].sortingOrder = ringOutSortingOrder;
+        }
+
         private void Start()
         {
+            CacheRingOutRenderers();
             if (!visual) return;
             baseScale = visual.localScale; basePosition = visual.localPosition; baseRotation = visual.localRotation;
             spriteRenderer = visual.GetComponent<SpriteRenderer>();
@@ -84,6 +135,20 @@ namespace CrashKombat.Characters
         private void LateUpdate()
         {
             if (!actor || actor.Machine == null || !visual) return;
+            if (ringOutProgress >= 0f)
+            {
+                string ringOutName = "P" + actor.Machine.PlayerId + "_RingOut";
+                if (animator && animator.isActiveAndEnabled &&
+                    states.TryGetValue(ringOutName, out int ringOutState) && animator.HasState(0, ringOutState))
+                {
+                    animator.speed = 0;
+                    animator.Play(ringOutState, 0, Mathf.Min(ringOutProgress, 0.999999f));
+                    animator.Update(0);
+                }
+                if (ringOutSortingActive) ApplyRingOutSorting();
+                return;
+            }
+
             var s = actor.Snapshot;
             bool animated = UpdateAnimation(s);
             Vector3 scale = baseScale; float angle = 0, shift = 0;

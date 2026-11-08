@@ -28,7 +28,7 @@ namespace CrashKombat.Characters
             : runtimeCombatConfig ? runtimeCombatConfig.EffectiveDangerBalanceThreshold : 100f;
         public int GrapplePressesToLaunch => combatConfig
             ? Mathf.Max(1, combatConfig.grapplePressesToLaunch)
-            : runtimeCombatConfig ? Mathf.Max(1, runtimeCombatConfig.grapplePressesToLaunch) : 14;
+            : runtimeCombatConfig ? Mathf.Max(1, runtimeCombatConfig.grapplePressesToLaunch) : 10;
         public void Configure(CharacterActor[] values) => actors = values;
 
         private void Awake() => EnsureCombat();

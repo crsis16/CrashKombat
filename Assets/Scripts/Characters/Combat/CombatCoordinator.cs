@@ -14,7 +14,6 @@ namespace CrashKombat.Combat
         private float stepTime;
         private double inputTimeOffset = double.NaN;
         private bool bodyContactLatched;
-        private bool suppressRepeatedBodyPush;
         private readonly Dictionary<int, bool> attackContacts = new Dictionary<int, bool>();
         private readonly Dictionary<CharacterActor, Action<int>> attackStarts = new Dictionary<CharacterActor, Action<int>>();
         private readonly Dictionary<CharacterActor, Action<int>> attackEnds = new Dictionary<CharacterActor, Action<int>>();
@@ -65,10 +64,8 @@ namespace CrashKombat.Combat
             resolver.EndGrappleIfSeparated(leftState, rightState);
             resolver.TickGrapple(stepTime);
 
-            suppressRepeatedBodyPush = bodyContactLatched;
             bool bodyContact = resolver.TryResolveBodyBlock(leftState, rightState, out float separation);
             bodyContactLatched = bodyContact;
-            suppressRepeatedBodyPush = false;
             Vector2 leftPosition = leftState.position;
             Vector2 rightPosition = rightState.position;
             if (bodyContact)
@@ -109,7 +106,7 @@ namespace CrashKombat.Combat
         {
             clock = stepTime = 0f;
             inputTimeOffset = double.NaN;
-            bodyContactLatched = suppressRepeatedBodyPush = false;
+            bodyContactLatched = false;
             attackContacts.Clear();
             resolver.ResetAll();
         }
@@ -240,14 +237,6 @@ namespace CrashKombat.Combat
                     break;
                 case BCombatEventType.GrappleStagger:
                     React(target, CharacterState.Unbalanced, value.directionSign, 0.25f);
-                    break;
-                case BCombatEventType.BodyPush:
-                    if (suppressRepeatedBodyPush) break;
-                    if (target && target.Machine.State != CharacterState.KnockedDown)
-                    {
-                        target.ApplyReaction(CharacterState.Unbalanced, Vector2.zero,
-                            Mathf.Max(0.01f, target.Tuning.debugHitDuration));
-                    }
                     break;
                 case BCombatEventType.Knockback:
                     if (target && target.Machine.State != CharacterState.KnockedDown)

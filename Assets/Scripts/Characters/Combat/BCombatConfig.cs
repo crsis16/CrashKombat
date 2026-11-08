@@ -23,6 +23,7 @@ namespace CrashKombat.Combat
         [Header("Protection")]
         [Min(0f)] public float protectionDuration = 0.25f;
         [Range(0f, 1f)] public float protectedKnockbackMultiplier = 0.5f;
+        [Min(0f)] public float evadePunishBalanceDamage = 10f;
 
         [Header("Grapple (D forward movement)")]
         public bool enableGrapple = true;
@@ -31,7 +32,7 @@ namespace CrashKombat.Combat
         [Min(0f)] public float grappleMaxDuration = 0f;
         [Min(0.001f)] public float grappleSpeedTolerance = 0.04f;
         [Min(1)] public int grappleSpeedWinsRequired = 2;
-        [Min(1)] public int grapplePressesToLaunch = 14;
+        [Min(1)] public int grapplePressesToLaunch = 10;
         [Min(0f)] public float singleMoverPushDistance = 0.35f;
         [Min(0f)] public float grappleBalancePerSecond = 3f;
         [Min(0f)] public float grapplePushedBalanceBonusPerSecond = 4f;

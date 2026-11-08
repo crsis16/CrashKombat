@@ -96,8 +96,7 @@ namespace CrashKombat.Combat
             if (value.type == BCombatEventType.Whiff) pendingWhiff = true;
             int priority = value.type == BCombatEventType.Knockdown ? 4 :
                 value.type == BCombatEventType.ClashEven || value.type == BCombatEventType.ClashOverpowered ? 3 :
-                value.type == BCombatEventType.Hit || value.type == BCombatEventType.ProtectedContact ? 2 :
-                value.type == BCombatEventType.GrapplePush ? 1 : 0;
+                value.type == BCombatEventType.Hit || value.type == BCombatEventType.ProtectedContact ? 2 : 0;
             if (priority > pendingPriority) { pendingPriority = priority; pendingImpact = value; }
         }
 

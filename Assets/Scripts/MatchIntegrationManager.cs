@@ -26,7 +26,11 @@ public class MatchIntegrationManager : MonoBehaviour
     [SerializeField] private UnityEngine.UI.Button restartButton;
     [SerializeField] private TMP_Text roundCountdownText;
     [SerializeField, Range(0, 5)] private int countdownSeconds = 3;
+    [SerializeField, Min(0f)] private float ringOutFallDistance = 3f;
+    [SerializeField] private int ringOutSortingOrder = -11;
+    private const float RingOutFallDuration = 2f;
     private bool isCountingDown;
+    private bool ringOutInProgress;
     private int lastRoundWinner;
 
     // 加时缩圈速度：每侧每秒移动的距离
@@ -95,7 +99,7 @@ public class MatchIntegrationManager : MonoBehaviour
 
     private void Update()
     {
-        if (roundFinished || isCountingDown)
+        if (roundFinished || isCountingDown || ringOutInProgress)
         {
             return;
         }
@@ -119,21 +123,9 @@ public class MatchIntegrationManager : MonoBehaviour
         bool player1Out = IsOut(player1.Motor.BodyBounds);
         bool player2Out = IsOut(player2.Motor.BodyBounds);
 
-        if (player1Out && player2Out)
+        if (player1Out || player2Out)
         {
-            FinishRound("双方同时出界，本局重赛！", 0);
-            return;
-        }
-
-        if (player1Out)
-        {
-            FinishRound("玩家 1 出界，玩家 2 获胜！", 2);
-            return;
-        }
-
-        if (player2Out)
-        {
-            FinishRound("玩家 2 出界，玩家 1 获胜！", 1);
+            StartCoroutine(ResolveRingOut(player1Out, player2Out));
             return;
         }
 
@@ -298,6 +290,78 @@ public class MatchIntegrationManager : MonoBehaviour
     }
 
     // winner：0 表示重赛，1 或 2 表示对应玩家获胜
+    private IEnumerator ResolveRingOut(bool player1Out, bool player2Out)
+    {
+        ringOutInProgress = true;
+        CharacterActor[] actors = { player1, player2 };
+        bool[] ringedOut = { player1Out, player2Out };
+        Vector2[] fallStarts = new Vector2[actors.Length];
+        CharacterPoseView[] poses = new CharacterPoseView[actors.Length];
+
+        for (int i = 0; i < actors.Length; i++)
+        {
+            CharacterActor actor = actors[i];
+            actor.Machine.SuspendInputGestures();
+            actor.InputSource?.SetReceiving(false);
+            if (ringedOut[i])
+            {
+                poses[i] = actor.GetComponentInChildren<CharacterPoseView>();
+            }
+        }
+
+        while ((player1Out && HasTimedAction(player1.Machine)) ||
+               (player2Out && HasTimedAction(player2.Machine)))
+            yield return null;
+
+        for (int i = 0; i < actors.Length; i++)
+            if (ringedOut[i]) fallStarts[i] = actors[i].Motor.Position;
+
+        float elapsed = 0f;
+        while (elapsed < RingOutFallDuration)
+        {
+            elapsed = Mathf.Min(RingOutFallDuration, elapsed + Time.deltaTime);
+            float progress = elapsed / RingOutFallDuration;
+            for (int i = 0; i < actors.Length; i++)
+            {
+                if (!ringedOut[i]) continue;
+                Vector2 position = fallStarts[i] + Vector2.down * (ringOutFallDistance * progress);
+                actors[i].CommitSimulation(position);
+                poses[i]?.SetRingOutProgress(progress, ringOutSortingOrder);
+            }
+            yield return null;
+        }
+
+
+
+        ringOutInProgress = false;
+        if (player1Out && player2Out)
+            FinishRound("Both players ringed out; draw.", 0);
+        else if (player1Out)
+            FinishRound("Player 1 ringed out.", 2);
+        else
+            FinishRound("Player 2 ringed out.", 1);
+    }
+
+    private static bool HasTimedAction(CharacterMachine machine)
+    {
+        if (machine == null || machine.StateRemaining <= 0f) return false;
+        return machine.State == CharacterState.Dashing ||
+               machine.State == CharacterState.Backstepping ||
+               machine.State == CharacterState.Pushing ||
+               machine.State == CharacterState.Recovering ||
+               machine.State == CharacterState.Hit ||
+               machine.State == CharacterState.Unbalanced ||
+               machine.State == CharacterState.KnockedDown;
+    }
+
+    private void ClearRingOutViews()
+    {
+        if (player1)
+            player1.GetComponentInChildren<CharacterPoseView>()?.ClearRingOut();
+        if (player2)
+            player2.GetComponentInChildren<CharacterPoseView>()?.ClearRingOut();
+    }
+    // winner 0 means draw; 1 or 2 awards the round.
     private void FinishRound(string result, int winner)
     {
         lastRoundWinner = winner;
@@ -342,6 +406,7 @@ public class MatchIntegrationManager : MonoBehaviour
         yield return new WaitForSeconds(2f);
 
         // 先恢复边界，再重置角色和战斗状态
+        ClearRingOutViews();
         ResetBoundaries();
         characterWorld.ResetAll();
         Physics2D.SyncTransforms();
@@ -439,6 +504,7 @@ public class MatchIntegrationManager : MonoBehaviour
         player1Wins = 0;
         player2Wins = 0;
 
+        ClearRingOutViews();
         ResetBoundaries();
         characterWorld.ResetAll();
         Physics2D.SyncTransforms();
