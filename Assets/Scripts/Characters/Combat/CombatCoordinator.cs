@@ -273,7 +273,7 @@ namespace CrashKombat.Combat
                     break;
             }
 
-            CombatEvent?.Invoke(value);
+            CombatEvent?.Invoke(value.WithChargedAttack(chargedHit));
             float hitstop = resolver.Config.HitstopDurationFor(value.type);
             if (value.type == BCombatEventType.Hit && chargedHit)
                 hitstop = Mathf.Max(hitstop, resolver.Config.hitstopChargeDuration);

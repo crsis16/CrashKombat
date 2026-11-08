@@ -9,6 +9,7 @@ namespace CrashKombat.Characters
     {
         private readonly CharacterTuning tuning;
         private float age, duration, dashSpeed, brakeSpeed, brakeTime;
+        private float pushRecoveryStart01 = -1f;
         private Vector2 forcedVelocity, grappleMotion;
         private double inputNow, attackDownAt, lastBackTap = double.NegativeInfinity;
         private double bufferedAttackAt = double.NegativeInfinity;
@@ -38,6 +39,12 @@ namespace CrashKombat.Characters
         public int MoveDirection => LeftHeld == RightHeld ? 0 : LeftHeld ? -1 : 1;
         public float StateRemaining => Mathf.Max(0, duration - age);
         public float StateElapsed => age;
+        // Presentation continues the push through contact recovery without extending input lockout.
+        public float PushAnimationProgress => State == CharacterState.Pushing
+            ? Mathf.Clamp01(age / Mathf.Max(0.001f, duration))
+            : State == CharacterState.Recovering && pushRecoveryStart01 >= 0f
+                ? Mathf.Lerp(pushRecoveryStart01, 1f, Mathf.Clamp01(age / Mathf.Max(0.001f, duration)))
+                : -1f;
         public bool IsEvading => State == CharacterState.Backstepping && age < tuning.backstepEvadeDuration;
         public float AttackBufferRemaining => BufferRemaining(bufferedAttackAt, tuning.attackBufferTime);
         public float DirectionBufferRemaining => Mathf.Max(BufferRemaining(bufferedDirectionAt, tuning.directionBufferTime),
@@ -409,6 +416,8 @@ namespace CrashKombat.Characters
         {
             if (State == next && time == 0) return;
             var old = State;
+            pushRecoveryStart01 = old == CharacterState.Pushing && next == CharacterState.Recovering
+                ? Mathf.Clamp01(age / Mathf.Max(0.001f, duration)) : -1f;
             bool endingAttack = old == CharacterState.Pushing || old == CharacterState.Dashing;
             int endedId = ActionId;
             State = next; age = 0; duration = time;

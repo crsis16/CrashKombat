@@ -24,6 +24,12 @@ namespace CrashKombat.Combat
         [SerializeField] private ParticleSystem knockdownParticles;
         [SerializeField] private ParticleSystem grappleParticles;
 
+        [Header("Hit effect positions (manual references)")]
+        [Tooltip("Position used when player 1 is hit. Assign a child Transform on player 1.")]
+        [SerializeField] private Transform player1HitAnchor;
+        [Tooltip("Position used when player 2 is hit. Assign a child Transform on player 2.")]
+        [SerializeField] private Transform player2HitAnchor;
+
         [Header("Audio")]
         [SerializeField] private AudioClip hitClip;
         [SerializeField] private AudioClip clashClip;
@@ -38,6 +44,8 @@ namespace CrashKombat.Combat
         [SerializeField, Min(0f)] private float flashDuration = 0.05f;
         [SerializeField, Min(0f)] private float shakeDuration = 0.07f;
         [SerializeField, Min(0f)] private float shakeDistance = 0.06f;
+        [SerializeField, Min(0f)] private float normalPushShakeStrength = 0.35f;
+        [SerializeField, Min(0f)] private float chargedPushShakeStrength = 0.9f;
 
         private Coroutine flashRoutine;
         private Coroutine shakeRoutine;
@@ -57,6 +65,10 @@ namespace CrashKombat.Combat
 
         private void OnEnable()
         {
+            ResetImpactParticles(hitParticles);
+            ResetImpactParticles(clashParticles);
+            ResetImpactParticles(knockdownParticles);
+            ResetImpactParticles(grappleParticles);
             subscribedWorld = world;
             if (subscribedWorld) subscribedWorld.CombatEvent += OnCombatEvent;
             if (flashOverlay) originalOverlayColor = flashOverlay.color;
@@ -64,6 +76,10 @@ namespace CrashKombat.Combat
 
         private void OnDisable()
         {
+            ResetImpactParticles(hitParticles);
+            ResetImpactParticles(clashParticles);
+            ResetImpactParticles(knockdownParticles);
+            ResetImpactParticles(grappleParticles);
             if (subscribedWorld) subscribedWorld.CombatEvent -= OnCombatEvent;
             subscribedWorld = null;
             if (flashRoutine != null) StopCoroutine(flashRoutine);
@@ -99,6 +115,12 @@ namespace CrashKombat.Combat
             if (playerAnchors != null)
                 foreach (var player in playerAnchors)
                     if (player.playerId == value.targetId && player.anchor) { anchor = player.anchor; break; }
+            if (value.type == BCombatEventType.Hit || value.type == BCombatEventType.ProtectedContact)
+            {
+                Transform hitAnchor = value.targetId == 1 ? player1HitAnchor :
+                    value.targetId == 2 ? player2HitAnchor : null;
+                if (hitAnchor) anchor = hitAnchor;
+            }
             ParticleSystem particles = value.type == BCombatEventType.Knockdown ? knockdownParticles :
                 value.type == BCombatEventType.ClashEven || value.type == BCombatEventType.ClashOverpowered ? clashParticles :
                 value.type == BCombatEventType.GrapplePush ? grappleParticles : hitParticles;
@@ -109,7 +131,7 @@ namespace CrashKombat.Combat
                 case BCombatEventType.ProtectedContact:
                     Play(hitClip, hitParticles);
                     TriggerFlash();
-                    TriggerShake(0.7f);
+                    TriggerShake(value.isChargedAttack ? chargedPushShakeStrength : normalPushShakeStrength);
                     break;
                 case BCombatEventType.ClashEven:
                 case BCombatEventType.ClashOverpowered:
@@ -134,8 +156,19 @@ namespace CrashKombat.Combat
             if (audioSource && clip) audioSource.PlayOneShot(clip, audioVolume);
             if (particles)
             {
-                particles.Play();
+                ResetImpactParticles(particles);
+                particles.Play(true);
             }
+        }
+
+        // Impact systems are event-driven bursts. Never inherit an old emission cycle.
+        private static void ResetImpactParticles(ParticleSystem particles)
+        {
+            if (!particles) return;
+            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = particles.main;
+            main.loop = false;
+            main.playOnAwake = false;
         }
 
         private void TriggerFlash()

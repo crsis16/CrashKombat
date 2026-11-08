@@ -77,6 +77,7 @@ namespace CrashKombat.Combat
         public readonly float knockbackDistance;
         public readonly int directionSign;
         public readonly bool canKnockDown;
+        public readonly bool isChargedAttack;
 
         public BCombatEvent(
             BCombatEventType type,
@@ -85,7 +86,8 @@ namespace CrashKombat.Combat
             float balanceDelta = 0f,
             float knockbackDistance = 0f,
             bool canKnockDown = false,
-            int directionSign = 0)
+            int directionSign = 0,
+            bool isChargedAttack = false)
         {
             this.type = type;
             this.sourceId = sourceId;
@@ -94,7 +96,12 @@ namespace CrashKombat.Combat
             this.knockbackDistance = knockbackDistance;
             this.directionSign = directionSign;
             this.canKnockDown = canKnockDown;
+            this.isChargedAttack = isChargedAttack;
         }
+
+        public BCombatEvent WithChargedAttack(bool charged) =>
+            new BCombatEvent(type, sourceId, targetId, balanceDelta, knockbackDistance, canKnockDown,
+                directionSign, charged);
 
         public override string ToString()
         {

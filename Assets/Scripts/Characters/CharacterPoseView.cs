@@ -43,6 +43,7 @@ namespace CrashKombat.Characters
                     int direction = snapshot.LeftHeld == snapshot.RightHeld ? 0 : snapshot.LeftHeld ? -1 : 1;
                     return direction == 0 ? "Idle" : direction == snapshot.Facing ? "WalkForward" : "WalkBackward";
                 case CharacterState.Pushing: return "Push";
+                case CharacterState.Recovering: return snapshot.PushAnimationProgress >= 0f ? "Push" : "Idle";
                 case CharacterState.Charging: return "Charge";
                 case CharacterState.Dashing: return "Dash";
                 case CharacterState.Backstepping: return "DodgeBack";
@@ -61,7 +62,9 @@ namespace CrashKombat.Characters
             if (!clips.TryGetValue(name, out var clip) || !animator.HasState(0, states[name])) return false;
             float elapsed = actor.Machine.StateElapsed;
             float normalized;
-            switch (snapshot.State)
+            if (snapshot.PushAnimationProgress >= 0f)
+                normalized = Mathf.Min(snapshot.PushAnimationProgress, 0.999999f);
+            else switch (snapshot.State)
             {
                 case CharacterState.Charging:
                     normalized = Mathf.Min(snapshot.Charge01, 0.999999f); break;
@@ -92,6 +95,7 @@ namespace CrashKombat.Characters
                 case CharacterState.Dashing: if (!animated) angle = -25 * s.Facing; break;
                 case CharacterState.Backstepping: if (!animated) angle = 18 * s.Facing; break;
                 case CharacterState.Pushing:
+                case CharacterState.Recovering when s.PushAnimationProgress >= 0f:
                     if (!animated) { shift = s.AttackPhase == AttackPhase.Active ? 0.25f * s.Facing : 0; angle = -12 * s.Facing; } break;
                 case CharacterState.Hit: shift = -0.15f * s.Facing; angle = 20 * s.Facing; break;
                 case CharacterState.Unbalanced: angle = 25 * s.Facing + Mathf.Sin(actor.Machine.StateElapsed * 15) * 8; break;
