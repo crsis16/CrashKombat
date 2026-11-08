@@ -19,7 +19,10 @@ namespace CrashKombat.Combat
         [SerializeField] private Image flashOverlay;
         [SerializeField] private Transform particleAnchor;
         [SerializeField] private PlayerAnchor[] playerAnchors;
+        [Tooltip("Particles for a normal push hit.")]
         [SerializeField] private ParticleSystem hitParticles;
+        [Tooltip("Particles for a charged dash hit. Uses Hit Particles if unassigned.")]
+        [SerializeField] private ParticleSystem chargedHitParticles;
         [SerializeField] private ParticleSystem clashParticles;
         [SerializeField] private ParticleSystem knockdownParticles;
         [SerializeField] private ParticleSystem grappleParticles;
@@ -66,6 +69,7 @@ namespace CrashKombat.Combat
         private void OnEnable()
         {
             ResetImpactParticles(hitParticles);
+            ResetImpactParticles(chargedHitParticles);
             ResetImpactParticles(clashParticles);
             ResetImpactParticles(knockdownParticles);
             ResetImpactParticles(grappleParticles);
@@ -77,6 +81,7 @@ namespace CrashKombat.Combat
         private void OnDisable()
         {
             ResetImpactParticles(hitParticles);
+            ResetImpactParticles(chargedHitParticles);
             ResetImpactParticles(clashParticles);
             ResetImpactParticles(knockdownParticles);
             ResetImpactParticles(grappleParticles);
@@ -122,13 +127,14 @@ namespace CrashKombat.Combat
             }
             ParticleSystem particles = value.type == BCombatEventType.Knockdown ? knockdownParticles :
                 value.type == BCombatEventType.ClashEven || value.type == BCombatEventType.ClashOverpowered ? clashParticles :
-                value.type == BCombatEventType.GrapplePush ? grappleParticles : hitParticles;
+                value.type == BCombatEventType.GrapplePush ? grappleParticles :
+                value.isChargedAttack && chargedHitParticles ? chargedHitParticles : hitParticles;
             if (particles && anchor) particles.transform.position = anchor.position;
             switch (value.type)
             {
                 case BCombatEventType.Hit:
                 case BCombatEventType.ProtectedContact:
-                    Play(hitClip, hitParticles);
+                    Play(hitClip, particles);
                     TriggerFlash();
                     TriggerShake(value.isChargedAttack ? chargedPushShakeStrength : normalPushShakeStrength);
                     break;
