@@ -12,7 +12,7 @@ namespace CrashKombat.Characters.Tests
         private CharacterTuning tuning;
         private CharacterMachine machine;
         private CharacterActionEffects driver;
-        private Animator charge, dust;
+        private Animator charge, dust, dodge, stars;
         private AnimatorController controller;
         private AnimationClip clip;
 
@@ -34,10 +34,14 @@ namespace CrashKombat.Characters.Tests
             controller.layers[0].stateMachine.defaultState = state;
             charge = MakeEffect("Charge");
             dust = MakeEffect("Dust");
+            dodge = MakeEffect("Dodge");
+            stars = MakeEffect("Stars");
             driver = root.AddComponent<CharacterActionEffects>();
             Set(driver, "actor", actor);
             Bind("chargeEffect", charge);
             Bind("dashDust", dust);
+            Bind("dodgeEffect", dodge);
+            Bind("unbalancedEffect", stars);
             Refresh();
         }
 
@@ -139,6 +143,60 @@ namespace CrashKombat.Characters.Tests
             Assert.IsTrue(dust.gameObject.activeSelf);
             machine.Step(.05f); Refresh();
             Assert.AreEqual(.05f, dust.GetComponent<SpriteRenderer>().color.a, .001f);
+        }
+
+        [Test] public void DodgePlaysOnceAcrossBackstepThenHidesDuringRecovery()
+        {
+            tuning.backstepDuration = .2f;
+            machine.Step(0, new[] { new CharacterInputEvent(CharacterButton.Backstep, true, 0) }, 0);
+            Refresh();
+            Assert.IsTrue(dodge.gameObject.activeSelf);
+            Assert.IsFalse(stars.gameObject.activeSelf);
+            Assert.AreEqual(0f, dodge.GetComponent<SpriteRenderer>().color.a, .001f);
+            machine.Step(.1f); Refresh();
+            Assert.AreEqual(.5f, dodge.GetComponent<SpriteRenderer>().color.a, .001f);
+            Refresh();
+            Assert.AreEqual(.5f, dodge.GetComponent<SpriteRenderer>().color.a, .001f, "Hitstop holds the dodge frame");
+            machine.Step(.099f); Refresh();
+            Assert.Greater(dodge.GetComponent<SpriteRenderer>().color.a, .99f);
+            machine.Step(.002f); Refresh();
+            Assert.AreEqual(CharacterState.Recovering, machine.State);
+            Assert.IsFalse(dodge.gameObject.activeSelf);
+        }
+
+        [TestCase(CharacterState.Unbalanced)]
+        [TestCase(CharacterState.KnockedDown)]
+        public void StarsLoopOnlyDuringReactionAndHideOnRecovery(CharacterState reaction)
+        {
+            machine.ApplyReaction(reaction, Vector2.zero, 2f); Refresh();
+            Assert.IsTrue(stars.gameObject.activeSelf);
+            Assert.IsFalse(dodge.gameObject.activeSelf);
+            machine.Step(.4f); Refresh();
+            Assert.AreEqual(.4f, stars.GetComponent<SpriteRenderer>().color.a, .001f);
+            Refresh();
+            Assert.AreEqual(.4f, stars.GetComponent<SpriteRenderer>().color.a, .001f);
+            machine.Step(.8f); Refresh();
+            Assert.AreEqual(.2f, stars.GetComponent<SpriteRenderer>().color.a, .001f);
+            machine.Step(.81f); Refresh();
+            Assert.IsFalse(stars.gameObject.activeSelf);
+        }
+
+        [Test] public void ReactionSwitchRestartsStarsAndResetOrDisableHidesEffects()
+        {
+            machine.ApplyReaction(CharacterState.Unbalanced, Vector2.zero, 2f); Refresh();
+            machine.Step(.3f); Refresh();
+            machine.ApplyReaction(CharacterState.KnockedDown, Vector2.zero, 2f); Refresh();
+            Assert.AreEqual(0f, stars.GetComponent<SpriteRenderer>().color.a, .001f);
+            machine.Reset(Vector2.zero); Refresh();
+            Assert.IsFalse(stars.gameObject.activeSelf);
+            machine.Step(0, new[] { new CharacterInputEvent(CharacterButton.Backstep, true, 0) }, 0); Refresh();
+            Assert.IsTrue(dodge.gameObject.activeSelf);
+            machine.ApplyReaction(CharacterState.Hit, Vector2.zero, .2f); Refresh();
+            Assert.IsFalse(dodge.gameObject.activeSelf);
+            machine.ApplyReaction(CharacterState.KnockedDown, Vector2.zero, 2f); Refresh();
+            driver.enabled = false; Invoke("OnDisable");
+            Assert.IsFalse(stars.gameObject.activeSelf);
+            Assert.AreEqual(1f, stars.speed);
         }
 
         [TearDown] public void Teardown()

@@ -3,13 +3,17 @@ using UnityEngine;
 
 namespace CrashKombat.Characters
 {
-    /// <summary>Samples charge FX by charge progress and looping dash FX by simulation time.</summary>
+    /// <summary>Samples manually assigned action effects from character state and simulation time.</summary>
     [DisallowMultipleComponent]
     public sealed class CharacterActionEffects : MonoBehaviour
     {
         [SerializeField] private CharacterActor actor;
         [SerializeField] private LoopEffect chargeEffect = new LoopEffect();
         [SerializeField] private LoopEffect dashDust = new LoopEffect();
+        [Tooltip("Plays once over the backstep action; hidden during its recovery.")]
+        [SerializeField] private LoopEffect dodgeEffect = new LoopEffect();
+        [Tooltip("Loops while Unbalanced or KnockedDown (Big Launch). Place this effect above the head.")]
+        [SerializeField] private LoopEffect unbalancedEffect = new LoopEffect();
 
         [Serializable]
         private sealed class LoopEffect
@@ -20,7 +24,7 @@ namespace CrashKombat.Characters
             public SpriteRenderer spriteRenderer;
             [Tooltip("Empty uses the controller's default state. Otherwise enter its full path, e.g. Base Layer.ChargeEffects.")]
             public string stateName = "";
-            [Tooltip("Loop speed for Dash Dust only. Charge Effect always follows actual charge progress.")]
+            [Tooltip("Loop speed for Dash Dust and Unbalanced Effect. Charge and Dodge follow action progress.")]
             [Min(0f)] public float playbackSpeed = 1f;
             public bool flipWithFacing = true;
 
@@ -124,6 +128,8 @@ namespace CrashKombat.Characters
         {
             chargeEffect.Initialize(transform);
             dashDust.Initialize(transform);
+            dodgeEffect.Initialize(transform);
+            unbalancedEffect.Initialize(transform);
         }
 
         private void LateUpdate()
@@ -131,10 +137,14 @@ namespace CrashKombat.Characters
             // Children may start inactive; the driver itself must stay active.
             chargeEffect.Initialize(transform);
             dashDust.Initialize(transform);
+            dodgeEffect.Initialize(transform);
+            unbalancedEffect.Initialize(transform);
             if (!actor || !actor.isActiveAndEnabled || actor.Machine == null)
             {
                 chargeEffect.Hide();
                 dashDust.Hide();
+                dodgeEffect.Hide();
+                unbalancedEffect.Hide();
                 return;
             }
             CharacterSnapshot snapshot = actor.Snapshot;
@@ -143,12 +153,19 @@ namespace CrashKombat.Characters
             float chargeProgress = Mathf.InverseLerp(chargeStart, 1f, snapshot.Charge01);
             chargeEffect.Sample(snapshot.State == CharacterState.Charging, elapsed, snapshot.Facing, snapshot.ActionId, chargeProgress);
             dashDust.Sample(snapshot.State == CharacterState.Dashing, elapsed, snapshot.Facing, snapshot.ActionId);
+            float dodgeProgress = elapsed / Mathf.Max(0.001f, elapsed + snapshot.StateRemaining);
+            dodgeEffect.Sample(snapshot.State == CharacterState.Backstepping,
+                elapsed, snapshot.Facing, snapshot.ActionId, dodgeProgress);
+            unbalancedEffect.Sample(snapshot.State == CharacterState.Unbalanced || snapshot.State == CharacterState.KnockedDown,
+                elapsed, snapshot.Facing, (int)snapshot.State);
         }
 
         private void OnDisable()
         {
             chargeEffect.Release();
             dashDust.Release();
+            dodgeEffect.Release();
+            unbalancedEffect.Release();
         }
     }
 }

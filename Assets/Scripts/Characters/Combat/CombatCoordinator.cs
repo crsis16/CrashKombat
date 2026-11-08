@@ -14,6 +14,7 @@ namespace CrashKombat.Combat
         private float stepTime;
         private double inputTimeOffset = double.NaN;
         private bool bodyContactLatched;
+        private BCombatantSnapshot? resolvingLeft, resolvingRight;
         private readonly Dictionary<int, bool> attackContacts = new Dictionary<int, bool>();
         private readonly Dictionary<CharacterActor, Action<int>> attackStarts = new Dictionary<CharacterActor, Action<int>>();
         private readonly Dictionary<CharacterActor, Action<int>> attackEnds = new Dictionary<CharacterActor, Action<int>>();
@@ -75,10 +76,21 @@ namespace CrashKombat.Combat
             rightState.position = rightPosition;
             bool leftAttacks = leftState.attackActive;
             bool rightAttacks = rightState.attackActive;
-            if (leftAttacks)
-                resolver.ResolveAttackPair(leftState, rightState);
-            else if (rightAttacks)
-                resolver.ResolveAttackPair(rightState, leftState);
+            // One attack can emit several events after contact has already ended Dashing.
+            // Keep its original kind for the entire synchronous resolution.
+            resolvingLeft = leftState;
+            resolvingRight = rightState;
+            try
+            {
+                if (leftAttacks)
+                    resolver.ResolveAttackPair(leftState, rightState);
+                else if (rightAttacks)
+                    resolver.ResolveAttackPair(rightState, leftState);
+            }
+            finally
+            {
+                resolvingLeft = resolvingRight = null;
+            }
 
             clock = stepTime;
             Vector2[] result = new Vector2[2];
@@ -204,6 +216,10 @@ namespace CrashKombat.Combat
             CharacterActor source = Find(value.sourceId);
             CharacterActor target = Find(value.targetId);
             bool chargedHit = source && source.Machine.State == CharacterState.Dashing;
+            BCombatantSnapshot? attack = resolvingLeft?.id == value.sourceId ? resolvingLeft :
+                resolvingRight?.id == value.sourceId ? resolvingRight : null;
+            if (attack.HasValue)
+                chargedHit = attack.Value.attackActive && attack.Value.attackKind == BAttackKind.Charge;
             bool contact = value.type == BCombatEventType.Hit || value.type == BCombatEventType.ProtectedContact ||
                 value.type == BCombatEventType.Knockback ||
                 value.type == BCombatEventType.ClashEven || value.type == BCombatEventType.ClashOverpowered ||
