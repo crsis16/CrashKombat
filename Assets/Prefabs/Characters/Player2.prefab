@@ -4963,6 +4963,34 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2425698805694740750, guid: ae7a177279f4dfa47b618d19220e83cc, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 2512997802279113117, guid: ae7a177279f4dfa47b618d19220e83cc, type: 3}
+      propertyPath: bigLaunch.bounceDecay
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 2512997802279113117, guid: ae7a177279f4dfa47b618d19220e83cc, type: 3}
+      propertyPath: bigLaunch.bounceHeight
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 2512997802279113117, guid: ae7a177279f4dfa47b618d19220e83cc, type: 3}
+      propertyPath: bigLaunch.downDuration
+      value: 0.18
+      objectReference: {fileID: 0}
+    - target: {fileID: 2512997802279113117, guid: ae7a177279f4dfa47b618d19220e83cc, type: 3}
+      propertyPath: bigLaunch.flightHeight
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2512997802279113117, guid: ae7a177279f4dfa47b618d19220e83cc, type: 3}
+      propertyPath: bigLaunch.bounceDuration
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 2512997802279113117, guid: ae7a177279f4dfa47b618d19220e83cc, type: 3}
+      propertyPath: bigLaunch.flightDuration
+      value: 0.5
+      objectReference: {fileID: 0}
     - target: {fileID: 4650771382443407385, guid: ae7a177279f4dfa47b618d19220e83cc, type: 3}
       propertyPath: playerId
       value: 2

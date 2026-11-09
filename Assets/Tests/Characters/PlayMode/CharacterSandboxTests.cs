@@ -61,7 +61,8 @@ namespace CrashKombat.Characters.Tests
         {
             var a=world.Actors[0]; var collider=a.GetComponent<BoxCollider2D>(); Vector2 size=collider.size;
             a.ApplyReaction(CharacterState.KnockedDown,Vector2.zero,.1f); yield return null;
-            Assert.AreEqual(size,collider.size); Assert.AreEqual(90,a.transform.Find("Pose").localEulerAngles.z,.01f);
+            Assert.AreEqual(size,collider.size); Assert.AreEqual(0,a.transform.Find("Pose").localEulerAngles.z,.01f,
+                "BigLaunch starts upright; the artwork supplies the fall instead of an immediate 90 degree turn");
             for(int i=0;i<6;i++) world.SimulateOnce(); yield return null;
             Assert.AreEqual(CharacterState.Idle,a.Machine.State); Assert.AreEqual(size,collider.size);
             Assert.AreEqual(0,a.transform.Find("Pose").localEulerAngles.z,.01f);
@@ -299,6 +300,95 @@ namespace CrashKombat.Characters.Tests
                 world.ResetAll(); Assert.AreEqual(0f,world.HitstopRemaining);
             }
             finally { world.CombatEvent-=observer; }
+            yield return null;
+        }
+
+        private void StartBigLaunch(bool hitstop)
+        {
+            world.ResetAll(); world.EnableHitstop = hitstop;
+            var attacker = world.Actors[0]; var target = world.Actors[1];
+            attacker.ResetCharacter(new Vector2(-.5f, 1.4f));
+            target.ResetCharacter(new Vector2(.5f, 1.4f));
+            // The next contact against an already dangerous target must launch them.
+            world.GetCombatState(2).Reset(100f);
+            attacker.Machine.Step(0, new[] {
+                new CharacterInputEvent(CharacterButton.Attack, true, 0),
+                new CharacterInputEvent(CharacterButton.Attack, false, .05)
+            }, .05);
+            for (int i = 0; i < 8 && target.Machine.State != CharacterState.KnockedDown; i++) world.AdvanceFrame(.02f);
+            Assert.AreEqual(CharacterState.KnockedDown, target.Machine.State);
+            Assert.Greater(world.BigLaunchSlowMotionRemaining, 0f);
+        }
+
+        [UnityTest] public IEnumerator BigLaunchSlowMotionStartsAfterHitstopAndRestoresOriginalSpeed()
+        {
+            float originalTimeScale = Time.timeScale;
+            StartBigLaunch(true);
+            var target = world.Actors[1];
+            float slowRemaining = world.BigLaunchSlowMotionRemaining;
+            float reactionRemaining = target.Machine.StateRemaining;
+            Vector2 atHit = target.Motor.Position;
+            Assert.Greater(world.HitstopRemaining, 0f);
+            world.AdvanceFrame(world.HitstopRemaining);
+            Assert.AreEqual(slowRemaining, world.BigLaunchSlowMotionRemaining, .00001f, "Hitstop must not consume the slow-motion window");
+            Assert.AreEqual(atHit, target.Motor.Position);
+            for (int i = 0; i < 5; i++) world.AdvanceFrame(.02f);
+            Assert.AreEqual(.08f, world.BigLaunchSlowMotionRemaining, .0001f);
+            Assert.AreEqual(.02f, reactionRemaining - target.Machine.StateRemaining, .0001f,
+                "0.10 seconds at 30% advances only one 0.02 second fixed step");
+            Assert.Greater(target.Motor.Position.x, atHit.x);
+            for (int i = 0; i < 4; i++) world.AdvanceFrame(.02f);
+            Assert.AreEqual(0f, world.BigLaunchSlowMotionRemaining, .0001f);
+            float afterSlow = target.Machine.StateRemaining;
+            world.AdvanceFrame(.1f);
+            Assert.AreEqual(.1f, afterSlow - target.Machine.StateRemaining, .0001f);
+            Assert.AreEqual(1f, world.SimulationSpeed);
+            Assert.AreEqual(originalTimeScale, Time.timeScale);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator BigLaunchSlowMotionWorksWithoutHitstopAndClearsOnReset()
+        {
+            StartBigLaunch(false);
+            Assert.AreEqual(0f, world.HitstopRemaining);
+            world.SimulationSpeed = .5f;
+            float before = world.Actors[1].Machine.StateRemaining;
+            for (int i = 0; i < 5; i++) world.AdvanceFrame(.02f);
+            Assert.AreEqual(before, world.Actors[1].Machine.StateRemaining, .0001f,
+                "0.5 base speed times 0.3 slow motion accumulates less than one fixed step");
+            world.ResetPlayer(1);
+            Assert.AreEqual(0f, world.BigLaunchSlowMotionRemaining);
+            Assert.AreEqual(.5f, world.SimulationSpeed);
+            world.SimulationSpeed = 1f;
+            StartBigLaunch(false);
+            world.ResetAll();
+            Assert.AreEqual(0f, world.BigLaunchSlowMotionRemaining);
+            yield return null;
+        }
+
+        [UnityTest] public IEnumerator BigLaunchSlowMotionCanBeDisabledAndSameFrameEventsDoNotStack()
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var enabledField = typeof(CharacterWorld).GetField("enableBigLaunchSlowMotion", flags);
+            StartBigLaunch(false);
+            float duration = world.BigLaunchSlowMotionRemaining;
+            var emit = typeof(CharacterWorld).GetMethod("OnCombatEvent", flags);
+            emit.Invoke(world, new object[] { new CrashKombat.Combat.BCombatEvent(CrashKombat.Combat.BCombatEventType.Knockdown, 2, 1) });
+            Assert.AreEqual(duration, world.BigLaunchSlowMotionRemaining);
+            enabledField.SetValue(world, false);
+            world.AdvanceFrame(.1f);
+            Assert.AreEqual(0f, world.BigLaunchSlowMotionRemaining);
+            world.ResetAll();
+            world.Actors[0].ResetCharacter(new Vector2(-.5f, 1.4f));
+            world.Actors[1].ResetCharacter(new Vector2(.5f, 1.4f));
+            world.GetCombatState(2).Reset(100f);
+            world.Actors[0].Machine.Step(0, new[] {
+                new CharacterInputEvent(CharacterButton.Attack, true, 0),
+                new CharacterInputEvent(CharacterButton.Attack, false, .05)
+            }, .05);
+            for (int i = 0; i < 8 && world.Actors[1].Machine.State != CharacterState.KnockedDown; i++) world.AdvanceFrame(.02f);
+            Assert.AreEqual(CharacterState.KnockedDown, world.Actors[1].Machine.State);
+            Assert.AreEqual(0f, world.BigLaunchSlowMotionRemaining);
             yield return null;
         }
 
