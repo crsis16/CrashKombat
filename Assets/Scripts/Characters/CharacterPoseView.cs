@@ -10,6 +10,12 @@ namespace CrashKombat.Characters
         [SerializeField] private Transform arrow;
         [SerializeField] private Transform chargeBar;
         [SerializeField] private Animator animator;
+        [Header("Big Launch: flight, landing and bounce")]
+        [SerializeField] private BigLaunchMotion bigLaunch = new BigLaunchMotion();
+        public event System.Action<int> KnockdownLanded;
+        private bool showingKnockdown;
+        private float previousKnockdownElapsed;
+        private int nextLanding;
         private SpriteRenderer spriteRenderer;
         private Vector3 baseScale, basePosition;
         private Quaternion baseRotation;
@@ -109,9 +115,14 @@ namespace CrashKombat.Characters
         private bool UpdateAnimation(CharacterSnapshot snapshot)
         {
             if (!animator || !animator.isActiveAndEnabled || !animator.runtimeAnimatorController) return false;
-            string name = "P" + snapshot.PlayerId + "_" + SelectAnimation(snapshot);
-            if (!clips.TryGetValue(name, out var clip) || !animator.HasState(0, states[name])) return false;
             float elapsed = actor.Machine.StateElapsed;
+            float launchTime = bigLaunch.TimelineTime(elapsed, elapsed + snapshot.StateRemaining);
+            string prefix = "P" + snapshot.PlayerId + "_";
+            string name = prefix + SelectAnimation(snapshot);
+            if (snapshot.State == CharacterState.KnockedDown && launchTime >= bigLaunch.FlightDuration &&
+                clips.ContainsKey(prefix + "Down") && animator.HasState(0, states[prefix + "Down"]))
+                name = prefix + "Down";
+            if (!clips.TryGetValue(name, out var clip) || !animator.HasState(0, states[name])) return false;
             float normalized;
             if (snapshot.PushAnimationProgress >= 0f)
                 normalized = Mathf.Min(snapshot.PushAnimationProgress, 0.999999f);
@@ -123,6 +134,9 @@ namespace CrashKombat.Characters
                 case CharacterState.Dashing:
                 case CharacterState.Backstepping:
                     normalized = Mathf.Min(elapsed / Mathf.Max(0.001f, elapsed + snapshot.StateRemaining), 0.999999f); break;
+                case CharacterState.KnockedDown:
+                    normalized = Mathf.Min(name == prefix + "Down" ? bigLaunch.DownProgress(launchTime)
+                        : Mathf.Clamp01(launchTime / bigLaunch.FlightDuration), .999999f); break;
                 default:
                     normalized = Mathf.Repeat(elapsed / Mathf.Max(0.001f, clip.length), 1); break;
             }
@@ -134,9 +148,14 @@ namespace CrashKombat.Characters
 
         private void LateUpdate()
         {
-            if (!actor || actor.Machine == null || !visual) return;
+            if (!actor || !actor.isActiveAndEnabled || actor.Machine == null || !visual)
+            { showingKnockdown = false; return; }
             if (ringOutProgress >= 0f)
             {
+                showingKnockdown = false;
+                visual.localPosition = basePosition;
+                visual.localRotation = baseRotation;
+                visual.localScale = baseScale;
                 string ringOutName = "P" + actor.Machine.PlayerId + "_RingOut";
                 if (animator && animator.isActiveAndEnabled &&
                     states.TryGetValue(ringOutName, out int ringOutState) && animator.HasState(0, ringOutState))
@@ -164,7 +183,10 @@ namespace CrashKombat.Characters
                     if (!animated) { shift = s.AttackPhase == AttackPhase.Active ? 0.25f * s.Facing : 0; angle = -12 * s.Facing; } break;
                 case CharacterState.Hit: shift = -0.15f * s.Facing; angle = 20 * s.Facing; break;
                 case CharacterState.Unbalanced: angle = 25 * s.Facing + Mathf.Sin(actor.Machine.StateElapsed * 15) * 8; break;
-                case CharacterState.KnockedDown: angle = 90; break;
+                case CharacterState.KnockedDown:
+                    if (!animated) angle = 90 * s.Facing * Mathf.Clamp01(
+                        bigLaunch.TimelineTime(actor.Machine.StateElapsed, actor.Machine.StateElapsed + s.StateRemaining) / bigLaunch.FlightDuration);
+                    break;
                 case CharacterState.Grappling: angle = -15 * s.Facing; scale.x *= 1.1f; break;
             }
             // Use one mirror operation; Player2 may already have Flip X enabled in its prefab.
@@ -177,10 +199,30 @@ namespace CrashKombat.Characters
             else scale.x *= s.Facing;
             visual.localScale = scale;
             visual.localRotation = baseRotation * Quaternion.Euler(0, 0, angle);
-            visual.localPosition = basePosition + new Vector3(shift, s.State == CharacterState.KnockedDown ? -0.2f : 0, 0);
+            float launchTime = bigLaunch.TimelineTime(actor.Machine.StateElapsed, actor.Machine.StateElapsed + s.StateRemaining);
+            visual.localPosition = basePosition + new Vector3(shift,
+                s.State == CharacterState.KnockedDown ? bigLaunch.HeightAt(launchTime) : 0, 0);
+            UpdateLandings(s, launchTime);
             if (arrow) arrow.localScale = new Vector3(s.Facing * 0.5f, 0.18f, 1);
             if (chargeBar) chargeBar.localScale = new Vector3(Mathf.Max(0.01f, s.Charge01), 0.08f, 1);
         }
+
+        private void UpdateLandings(CharacterSnapshot snapshot, float time)
+        {
+            if (snapshot.State != CharacterState.KnockedDown) { showingKnockdown = false; return; }
+            float elapsed = actor.Machine.StateElapsed;
+            if (!showingKnockdown || elapsed < previousKnockdownElapsed) nextLanding = 0;
+            showingKnockdown = true;
+            previousKnockdownElapsed = elapsed;
+            // Catch crossed contacts once even when one rendered frame spans multiple fixed steps.
+            while (nextLanding <= bigLaunch.BounceCount && time + .00001f >= bigLaunch.LandingTime(nextLanding))
+            {
+                int landing = nextLanding++;
+                KnockdownLanded?.Invoke(landing);
+            }
+        }
+
+        private void OnDisable() => showingKnockdown = false;
 
         private void OnDrawGizmos()
         {

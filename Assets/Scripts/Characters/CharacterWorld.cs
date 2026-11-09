@@ -11,6 +11,13 @@ namespace CrashKombat.Characters
         [SerializeField] private BCombatConfig combatConfig;
         [SerializeField, Range(0.1f, 2)] private float simulationSpeed = 1;
         [SerializeField] private bool enableHitstop = true;
+        [Header("Big Launch opening slow motion")]
+        [SerializeField] private bool enableBigLaunchSlowMotion = true;
+        [Tooltip("Real-time duration after hitstop. Zero disables the effect.")]
+        [SerializeField, Min(0f)] private float bigLaunchSlowMotionDuration = .18f;
+        [Tooltip("Multiplier on Simulation Speed during the opening of Big Launch.")]
+        [SerializeField, Range(.1f, 1f)] private float bigLaunchSlowMotionScale = .3f;
+        private float bigLaunchSlowMotionRemaining;
         private float accumulator;
         private float hitstopRemaining;
         private CombatCoordinator combat;
@@ -19,6 +26,7 @@ namespace CrashKombat.Characters
         public float SimulationSpeed { get => simulationSpeed; set => simulationSpeed = Mathf.Clamp(value, 0.1f, 2); }
         public bool EnableHitstop { get => enableHitstop; set { enableHitstop = value; if (!value) hitstopRemaining = 0; } }
         public float HitstopRemaining => hitstopRemaining;
+        public float BigLaunchSlowMotionRemaining => bigLaunchSlowMotionRemaining;
         public CharacterActor[] Actors => actors;
         public event Action<BCombatEvent> CombatEvent;
         public event Action<BCombatEvent, float> HitstopStarted;
@@ -49,11 +57,27 @@ namespace CrashKombat.Characters
                 if (realDeltaTime <= 0f) return;
             }
 
-            accumulator += Mathf.Min(realDeltaTime, 0.1f) * simulationSpeed;
-            while (accumulator >= FixedStep && hitstopRemaining <= 0f)
-            { SimulateOnce(); accumulator -= FixedStep; }
-            // A freeze must not create a backlog of catch-up simulation on resume.
-            if (hitstopRemaining > 0f) accumulator = 0f;
+            if (!enableBigLaunchSlowMotion) bigLaunchSlowMotionRemaining = 0f;
+            float remaining = Mathf.Min(realDeltaTime, .1f);
+            // Consume real time up to each fixed step and slow-motion boundary. A knockdown
+            // raised inside SimulateOnce must affect the rest of this frame immediately.
+            while (remaining > .000001f)
+            {
+                bool slow = bigLaunchSlowMotionRemaining > 0f;
+                float speed = simulationSpeed * (slow ? Mathf.Clamp(bigLaunchSlowMotionScale, .1f, 1f) : 1f);
+                float slice = Mathf.Min(remaining, Mathf.Max(0f, FixedStep - accumulator) / speed);
+                if (slow) slice = Mathf.Min(slice, bigLaunchSlowMotionRemaining);
+                accumulator += slice * speed;
+                remaining -= slice;
+                if (slow) bigLaunchSlowMotionRemaining = Mathf.Max(0f, bigLaunchSlowMotionRemaining - slice);
+                if (accumulator + .000001f >= FixedStep)
+                {
+                    accumulator = Mathf.Max(0f, accumulator - FixedStep);
+                    SimulateOnce();
+                    // Discard the remainder instead of building catch-up work during hitstop.
+                    if (hitstopRemaining > 0f) { accumulator = 0f; return; }
+                }
+            }
         }
 
         public void SimulateOnce()
@@ -79,6 +103,7 @@ namespace CrashKombat.Characters
         {
             accumulator = 0;
             hitstopRemaining = 0f;
+            bigLaunchSlowMotionRemaining = 0f;
             combat?.Reset();
             if (actors != null) foreach (var actor in actors) if (actor) actor.ResetCharacter();
         }
@@ -86,6 +111,7 @@ namespace CrashKombat.Characters
         public void ResetPlayer(int index)
         {
             if (actors == null || index < 0 || index >= actors.Length || !actors[index]) return;
+            bigLaunchSlowMotionRemaining = 0f;
             combat?.ResetPlayer(actors[index].Machine.PlayerId);
             actors[index].ResetCharacter();
         }
@@ -109,7 +135,14 @@ namespace CrashKombat.Characters
             combat.HitstopRequested += OnHitstopRequested;
         }
 
-        private void OnCombatEvent(BCombatEvent value) => CombatEvent?.Invoke(value);
+        private void OnCombatEvent(BCombatEvent value)
+        {
+            if (value.type == BCombatEventType.Knockdown && enableBigLaunchSlowMotion)
+                bigLaunchSlowMotionRemaining = Mathf.Max(bigLaunchSlowMotionRemaining, Mathf.Max(0f, bigLaunchSlowMotionDuration));
+            CombatEvent?.Invoke(value);
+        }
+
+        private void OnDisable() => bigLaunchSlowMotionRemaining = 0f;
 
         private void OnHitstopRequested(BCombatEvent value, float duration)
         {

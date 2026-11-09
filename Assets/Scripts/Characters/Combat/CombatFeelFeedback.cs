@@ -9,6 +9,7 @@ namespace CrashKombat.Combat
     /// <summary>
     /// Optional presentation bridge for combat events. Every scene reference is assigned in the Inspector.
     /// </summary>
+    [DefaultExecutionOrder(100)]
     public sealed class CombatFeelFeedback : MonoBehaviour
     {
         [Header("Manual scene references")]
@@ -50,6 +51,16 @@ namespace CrashKombat.Combat
         [SerializeField, Min(0f)] private float normalPushShakeStrength = 0.35f;
         [SerializeField, Min(0f)] private float chargedPushShakeStrength = 0.9f;
 
+        [Header("Big Launch landing (manual pose references)")]
+        [SerializeField] private CharacterPoseView player1PoseView;
+        [SerializeField] private CharacterPoseView player2PoseView;
+        [SerializeField, Min(0f)] private float knockdownHitShakeStrength = .45f;
+        [SerializeField, Min(0f)] private float landingShakeStrength = 1.25f;
+        [SerializeField, Range(0f, 1f)] private float landingShakeDecay = .4f;
+        private CharacterPoseView subscribedPose1, subscribedPose2;
+        private float pendingLandingShake;
+        private float pendingImpactShake;
+
         private Coroutine flashRoutine;
         private Coroutine shakeRoutine;
         private Vector3 cameraBaseLocalPosition;
@@ -75,6 +86,10 @@ namespace CrashKombat.Combat
             ResetImpactParticles(grappleParticles);
             subscribedWorld = world;
             if (subscribedWorld) subscribedWorld.CombatEvent += OnCombatEvent;
+            subscribedPose1 = player1PoseView;
+            subscribedPose2 = player2PoseView != player1PoseView ? player2PoseView : null;
+            if (subscribedPose1) subscribedPose1.KnockdownLanded += OnKnockdownLanded;
+            if (subscribedPose2) subscribedPose2.KnockdownLanded += OnKnockdownLanded;
             if (flashOverlay) originalOverlayColor = flashOverlay.color;
         }
 
@@ -87,6 +102,10 @@ namespace CrashKombat.Combat
             ResetImpactParticles(grappleParticles);
             if (subscribedWorld) subscribedWorld.CombatEvent -= OnCombatEvent;
             subscribedWorld = null;
+            if (subscribedPose1) subscribedPose1.KnockdownLanded -= OnKnockdownLanded;
+            if (subscribedPose2) subscribedPose2.KnockdownLanded -= OnKnockdownLanded;
+            subscribedPose1 = subscribedPose2 = null;
+            pendingLandingShake = pendingImpactShake = 0f;
             if (flashRoutine != null) StopCoroutine(flashRoutine);
             if (shakeRoutine != null) StopCoroutine(shakeRoutine);
             if (flashOverlay) flashOverlay.color = originalOverlayColor;
@@ -110,8 +129,14 @@ namespace CrashKombat.Combat
             if (pendingPriority > 0) PresentImpact(pendingImpact);
             else if (pendingWhiff) Play(whiffClip, null);
             if (pendingPress) Play(grapplePressClip, null);
+            float strength = Mathf.Max(pendingImpactShake, pendingLandingShake);
+            if (strength > 0f) TriggerShake(strength);
+            pendingLandingShake = pendingImpactShake = 0f;
             pendingPriority = 0; pendingPress = pendingWhiff = false;
         }
+
+        private void OnKnockdownLanded(int bounceIndex) => pendingLandingShake = Mathf.Max(pendingLandingShake,
+            landingShakeStrength * Mathf.Pow(landingShakeDecay, bounceIndex));
 
         private void PresentImpact(BCombatEvent value)
         {
@@ -136,22 +161,22 @@ namespace CrashKombat.Combat
                 case BCombatEventType.ProtectedContact:
                     Play(hitClip, particles);
                     TriggerFlash();
-                    TriggerShake(value.isChargedAttack ? chargedPushShakeStrength : normalPushShakeStrength);
+                    QueueShake(value.isChargedAttack ? chargedPushShakeStrength : normalPushShakeStrength);
                     break;
                 case BCombatEventType.ClashEven:
                 case BCombatEventType.ClashOverpowered:
                     Play(clashClip, clashParticles);
                     TriggerFlash();
-                    TriggerShake(1f);
+                    QueueShake(1f);
                     break;
                 case BCombatEventType.Knockdown:
                     Play(knockdownClip, knockdownParticles);
                     TriggerFlash();
-                    TriggerShake(1.25f);
+                    QueueShake(knockdownHitShakeStrength);
                     break;
                 case BCombatEventType.GrapplePush:
                     Play(grappleClip, grappleParticles);
-                    TriggerShake(0.45f);
+                    QueueShake(0.45f);
                     break;
             }
         }
@@ -196,6 +221,8 @@ namespace CrashKombat.Combat
             flashOverlay.color = originalOverlayColor;
             flashRoutine = null;
         }
+
+        private void QueueShake(float strength) => pendingImpactShake = Mathf.Max(pendingImpactShake, strength);
 
         private void TriggerShake(float strength)
         {
