@@ -134,35 +134,15 @@ public static class SetupMatchResultUI
         Undo.RecordObject(restart.gameObject, "Hide rematch button until the match ends");
         restart.gameObject.SetActive(false);
 
-        RectTransform countdownLabel = GetRect(canvas.transform, "RoundCountdownText");
-        Undo.RecordObject(countdownLabel, "Position round countdown");
-        countdownLabel.anchorMin = countdownLabel.anchorMax = countdownLabel.pivot = new Vector2(0.5f, 0.5f);
-        countdownLabel.anchoredPosition = Vector2.zero;
-        countdownLabel.sizeDelta = new Vector2(240f, 140f);
-        countdownLabel.localScale = Vector3.one;
-        countdownLabel.SetAsLastSibling();
-        TextMeshProUGUI countdownText = GetOrAdd<TextMeshProUGUI>(countdownLabel.gameObject);
-        Undo.RecordObject(countdownText, "Configure round countdown");
-        countdownText.font = manager.timerText.font;
-        countdownText.fontSize = 80f;
-        countdownText.enableAutoSizing = false;
-        countdownText.fontStyle = FontStyles.Bold;
-        countdownText.alignment = TextAlignmentOptions.Center;
-        countdownText.color = new Color(1f, 0.85f, 0.4f, 1f);
-        countdownText.raycastTarget = false;
-        countdownText.text = string.Empty;
-        countdownText.enabled = false;
-
         var serialized = new SerializedObject(manager);
         serialized.FindProperty("resultText").objectReferenceValue = text;
         serialized.FindProperty("resultGroup").objectReferenceValue = group;
         serialized.FindProperty("restartButton").objectReferenceValue = button;
-        serialized.FindProperty("roundCountdownText").objectReferenceValue = countdownText;
         serialized.ApplyModifiedProperties();
         EditorSceneManager.MarkSceneDirty(scene);
         Undo.CollapseUndoOperations(undoGroup);
         Selection.activeGameObject = manager.gameObject;
-        Debug.Log("Result UI, REMATCH and round countdown connected. Save the scene, then test the opening countdown, next round and rematch.");
+        Debug.Log("Result UI and REMATCH connected. Save the scene, then test the opening countdown, next round and rematch.");
     }
 
     private static RectTransform GetRect(Transform parent, string objectName)

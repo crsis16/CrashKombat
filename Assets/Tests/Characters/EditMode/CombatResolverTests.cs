@@ -12,7 +12,7 @@ public sealed class BCombatResolverTests
     public void SetUp()
     {
         config = ScriptableObject.CreateInstance<BCombatConfig>();
-        // These fixtures exercise the original single-speed-win rules; new tuning has its own regression below.
+        // Legacy timing values must no longer trigger ordinary grapple pushes.
         config.grappleSpeedWinsRequired = 1;
         config.grappleResponseWindow = .25f;
         resolver = new BCombatResolver(config);
@@ -76,7 +76,7 @@ public sealed class BCombatResolverTests
     }
 
     [Test]
-    public void TwoSpeedWinsAreRequiredAndProgressResetsForNextGrapple()
+    public void SpeedDifferencesDoNotPushAndProgressResetsForNextGrapple()
     {
         config.grappleSpeedWinsRequired = 2;
         StartDefaultGrapple();
@@ -87,8 +87,8 @@ public sealed class BCombatResolverTests
         Assert.AreEqual(0,pushes);
         Assert.AreEqual(2,resolver.GetGrappleProgress(1).Presses);
         resolver.SubmitGrapplePress(1,.205f);
-        Assert.AreEqual(1,pushes);
-        Assert.AreEqual(1,resolver.GetGrappleProgress(1).LeaderId);
+        Assert.AreEqual(0,pushes);
+        Assert.AreEqual(0,resolver.GetGrappleProgress(1).LeaderId);
         resolver.ResetAll();
         Assert.IsFalse(resolver.GetGrappleProgress(1).Active);
     }
@@ -412,6 +412,37 @@ public sealed class BCombatResolverTests
         Assert.That(state.IsDangerous, Is.False);
     }
 
+    [TestCase(1)]
+    [TestCase(2)]
+    public void TenPressesLaunchExactlyOneOpponentDespiteCompetingInputs(int winner)
+    {
+        config.grapplePressesToLaunch = 10;
+        config.grappleBalancePerSecond = 0f;
+        StartDefaultGrapple();
+        var launches = new List<BCombatEvent>();
+        int pushes = 0;
+        resolver.EventRaised += e =>
+        {
+            if (e.type == BCombatEventType.Knockdown) launches.Add(e);
+            if (e.type == BCombatEventType.GrapplePush) pushes++;
+        };
+        int loser = 3 - winner;
+        for (int i = 0; i < 9; i++)
+        {
+            resolver.SubmitGrapplePress(winner, i * 0.5f);
+            resolver.SubmitGrapplePress(loser, i * 0.5f + (i % 2 == 0 ? 0.3f : 0.05f));
+            Assert.That(resolver.IsGrappling(winner), Is.True);
+            Assert.That(pushes, Is.Zero);
+        }
+        Assert.That(resolver.GetGrappleProgress(winner).Presses, Is.EqualTo(9));
+        Assert.That(launches, Is.Empty);
+        resolver.SubmitGrapplePress(winner, 5f);
+        Assert.That(resolver.SubmitGrapplePress(loser, 5f), Is.False);
+        Assert.That(launches.Count, Is.EqualTo(1));
+        Assert.That(launches[0].sourceId, Is.EqualTo(winner));
+        Assert.That(launches[0].targetId, Is.EqualTo(loser));
+        Assert.That(resolver.IsGrappling(winner), Is.False);
+    }
     [Test]
     public void BalanceDoesNotRecoverWhileCharacterIsDefeated()
     {
@@ -476,7 +507,7 @@ public sealed class BCombatResolverTests
     }
 
     [Test]
-    public void SlowerGrapplePlayerIsPushedAfterResponseWindow()
+    public void SlowerGrapplePlayerIsNotPushedAfterResponseWindow()
     {
         BCombatantSnapshot left = Snapshot(1, 0f, false, 0, 0f, 0f);
         BCombatantSnapshot right = Snapshot(2, 0.25f, false, 0, 0f, 0f);
@@ -493,9 +524,7 @@ public sealed class BCombatResolverTests
         Assert.That(resolver.SubmitGrapplePress(1, 0f), Is.True);
         resolver.TickGrapple(0.3f);
 
-        Assert.That(push.sourceId, Is.EqualTo(1));
-        Assert.That(push.targetId, Is.EqualTo(2));
-        Assert.That(push.knockbackDistance, Is.EqualTo(config.grapplePushDistance).Within(0.001f));
+        Assert.That(push, Is.EqualTo(default(BCombatEvent)));
         Assert.That(resolver.IsGrappling(1), Is.True);
     }
 
@@ -547,7 +576,7 @@ public sealed class BCombatResolverTests
     }
 
     [Test]
-    public void FasterGrapplePressSpeedPushesTheSlowerPlayer()
+    public void FasterGrapplePressSpeedDoesNotPushTheSlowerPlayer()
     {
         StartDefaultGrapple();
         BCombatEvent push = default;
@@ -562,14 +591,12 @@ public sealed class BCombatResolverTests
         resolver.SubmitGrapplePress(1, 0.1f);
         resolver.SubmitGrapplePress(2, 0.2f);
 
-        Assert.That(push.sourceId, Is.EqualTo(1));
-        Assert.That(push.targetId, Is.EqualTo(2));
-        Assert.That(push.directionSign, Is.EqualTo(1));
+        Assert.That(push, Is.EqualTo(default(BCombatEvent)));
         Assert.That(resolver.IsGrappling(1), Is.True);
     }
 
     [Test]
-    public void SecondGrappleCanHaveAnOppositeSpeedLeader()
+    public void NeitherGrapplePushesPlayersForSpeedDifferences()
     {
         StartDefaultGrapple();
         List<int> leaders = new List<int>();
@@ -596,12 +623,12 @@ public sealed class BCombatResolverTests
         resolver.SubmitGrapplePress(2, 1.1f);
         resolver.SubmitGrapplePress(1, 1.25f);
 
-        Assert.That(leaders, Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(leaders, Is.Empty);
         Assert.That(resolver.IsGrappling(1), Is.True);
     }
 
     [Test]
-    public void AttackAfterGrapplePushCanStillKnockDownDangerousOpponent()
+    public void AttackAfterGrappleSeparationCanStillKnockDownDangerousOpponent()
     {
         config.shortBalanceDamage = 50f;
         config.protectionDuration = 0f;
@@ -637,7 +664,7 @@ public sealed class BCombatResolverTests
     }
 
     [Test]
-    public void GrappleEndsAfterPushSeparatesBodiesAndCanStartAgainOnContact()
+    public void GrappleEndsWhenBodiesSeparateAndCanStartAgainOnContact()
     {
         StartDefaultGrapple();
         resolver.SubmitGrapplePress(1, 0f);
@@ -705,7 +732,7 @@ public sealed class BCombatResolverTests
     }
 
     [Test]
-    public void LateResponsePushesOpponentButKeepsGrappleUntilSeparation()
+    public void LateResponseDoesNotPushOpponent()
     {
         StartDefaultGrapple();
         BCombatEvent push = default;
@@ -718,8 +745,7 @@ public sealed class BCombatResolverTests
         resolver.SubmitGrapplePress(1, 0f);
 
         Assert.That(resolver.SubmitGrapplePress(2, 0.3f), Is.True);
-        Assert.That(push.sourceId, Is.EqualTo(1));
-        Assert.That(push.targetId, Is.EqualTo(2));
+        Assert.That(push, Is.EqualTo(default(BCombatEvent)));
         Assert.That(resolver.IsGrappling(1), Is.True);
     }
 

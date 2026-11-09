@@ -18,14 +18,11 @@ namespace CrashKombat.Combat
         {
             if (!IsGrappling(playerId)) return default;
             bool left = playerId == grapple.LeftId;
-            int leader = grapple.CurrentLeaderId != 0 ? grapple.CurrentLeaderId : grapple.PendingLeaderId;
-            float response = grapple.PendingLeaderId == 0 ? 0f :
-                Mathf.Max(0f, config.grappleResponseWindow - (grapple.CurrentTime - grapple.PendingLeaderAt));
             float escape = grapple.PendingRetreatId == 0 ? 0f :
                 Mathf.Max(0f, config.grappleSimultaneousRetreatWindow - (grapple.CurrentTime - grapple.PendingRetreatAt));
             return new GrappleProgress(true, left ? grapple.LeftPresses : grapple.RightPresses,
-                left ? grapple.RightPresses : grapple.LeftPresses, leader,
-                grapple.LastSpeedLeaderId == playerId ? grapple.SpeedLeaderStreak : 0, response, escape);
+                left ? grapple.RightPresses : grapple.LeftPresses, 0,
+                0, 0f, escape);
         }
 
         public BCombatResolver(BCombatConfig config)
@@ -267,21 +264,8 @@ namespace CrashKombat.Combat
                 return false;
 
             bool isLeft = grapple.LeftId == playerId;
-            float previousPressAt = isLeft ? grapple.LeftLastPressAt : grapple.RightLastPressAt;
-            if (isLeft)
-            {
-                grapple.LeftPresses++;
-                if (previousPressAt >= 0f)
-                    grapple.LeftLastInterval = grapple.CurrentTime - previousPressAt;
-                grapple.LeftLastPressAt = grapple.CurrentTime;
-            }
-            else
-            {
-                grapple.RightPresses++;
-                if (previousPressAt >= 0f)
-                    grapple.RightLastInterval = grapple.CurrentTime - previousPressAt;
-                grapple.RightLastPressAt = grapple.CurrentTime;
-            }
+            if (isLeft) grapple.LeftPresses++;
+            else grapple.RightPresses++;
 
             Raise(new BCombatEvent(BCombatEventType.GrapplePress, playerId, GetOtherGrapplePlayer(playerId)));
 
@@ -291,20 +275,6 @@ namespace CrashKombat.Combat
                 ResolveGrapplePressThreshold(playerId);
                 return true;
             }
-
-            if (grapple.PendingLeaderId != 0 && grapple.PendingLeaderId != playerId &&
-                grapple.CurrentTime - grapple.PendingLeaderAt <= config.grappleResponseWindow)
-            {
-                grapple.PendingLeaderId = 0;
-                grapple.PendingLeaderAt = grapple.CurrentTime;
-            }
-            else
-            {
-                grapple.PendingLeaderId = playerId;
-                grapple.PendingLeaderAt = grapple.CurrentTime;
-            }
-
-            TryResolveGrappleBySpeed();
 
             return true;
         }
@@ -331,14 +301,7 @@ namespace CrashKombat.Combat
                 return;
             }
 
-            if (grapple.PendingLeaderId != 0 &&
-                grapple.CurrentTime - grapple.PendingLeaderAt >= config.grappleResponseWindow)
-            {
-                int pendingWinner = grapple.PendingLeaderId;
-                grapple.PendingLeaderId = 0;
-                ResolveGrapplePush(pendingWinner);
-            }
-            else if (config.grappleMaxDuration > 0f &&
+            if (config.grappleMaxDuration > 0f &&
                      grapple.CurrentTime - grapple.StartedAt >= config.grappleMaxDuration)
             {
                 EndGrapple(true);
@@ -374,23 +337,6 @@ namespace CrashKombat.Combat
             Raise(new BCombatEvent(BCombatEventType.GrappleStarted, leftId, rightId));
         }
 
-        private void ResolveGrapplePush(int winnerId)
-        {
-            if (grapple == null || !grapple.IsActive)
-                return;
-
-            int loserId = GetOtherGrapplePlayer(winnerId);
-            Raise(new BCombatEvent(
-                BCombatEventType.GrapplePush,
-                winnerId,
-                loserId,
-                config.grapplePushedBalanceBonusPerSecond,
-                config.grapplePushDistance,
-                false,
-                grapple.GetPushDirectionSign(winnerId)));
-            grapple.CurrentLeaderId = winnerId;
-        }
-
         private void ResolveGrapplePressThreshold(int winnerId)
         {
             if (grapple == null || !grapple.IsActive)
@@ -424,36 +370,6 @@ namespace CrashKombat.Combat
             EndGrapple(true);
         }
 
-        private void TryResolveGrappleBySpeed()
-        {
-            if (grapple == null || !grapple.IsActive ||
-                grapple.LeftPresses < 2 || grapple.RightPresses < 2)
-                return;
-
-            float leftInterval = grapple.LeftLastInterval;
-            float rightInterval = grapple.RightLastInterval;
-            float difference = Mathf.Abs(leftInterval - rightInterval);
-            if (difference < config.grappleSpeedTolerance)
-            {
-                grapple.SpeedLeaderStreak = 0;
-                grapple.LastSpeedLeaderId = 0;
-                grapple.CurrentLeaderId = 0;
-                return;
-            }
-
-            int fasterId = leftInterval < rightInterval ? grapple.LeftId : grapple.RightId;
-            if (grapple.LastSpeedLeaderId == fasterId)
-                grapple.SpeedLeaderStreak++;
-            else
-            {
-                grapple.LastSpeedLeaderId = fasterId;
-                grapple.SpeedLeaderStreak = 1;
-            }
-
-            if (grapple.SpeedLeaderStreak >= config.grappleSpeedWinsRequired)
-                ResolveGrapplePush(fasterId);
-        }
-
         private void ApplyGrappleBalance(float deltaTime)
         {
             if (grapple == null || !grapple.IsActive || deltaTime <= 0f)
@@ -464,11 +380,6 @@ namespace CrashKombat.Combat
             float baseDelta = config.grappleBalancePerSecond * deltaTime;
             float leftDelta = baseDelta;
             float rightDelta = baseDelta;
-            if (grapple.CurrentLeaderId == grapple.LeftId)
-                rightDelta += config.grapplePushedBalanceBonusPerSecond * deltaTime;
-            else if (grapple.CurrentLeaderId == grapple.RightId)
-                leftDelta += config.grapplePushedBalanceBonusPerSecond * deltaTime;
-
             float leftBefore = left.Balance;
             float rightBefore = right.Balance;
             left.Balance = Mathf.Clamp(left.Balance + leftDelta, 0f, config.maxBalance);
@@ -726,19 +637,10 @@ namespace CrashKombat.Combat
             public readonly int RightId;
             public float StartedAt;
             public float CurrentTime;
-            public float PendingLeaderAt;
-            public int PendingLeaderId;
             public float PendingRetreatAt;
             public int PendingRetreatId;
             public int LeftPresses;
             public int RightPresses;
-            public float LeftLastPressAt = -1f;
-            public float RightLastPressAt = -1f;
-            public float LeftLastInterval;
-            public float RightLastInterval;
-            public int LastSpeedLeaderId;
-            public int SpeedLeaderStreak;
-            public int CurrentLeaderId;
             public float LastTickAt = -1f;
             public bool IsActive = true;
 
@@ -754,7 +656,6 @@ namespace CrashKombat.Combat
                 RightId = rightId;
                 StartedAt = startedAt;
                 CurrentTime = startedAt;
-                PendingLeaderAt = startedAt;
             }
         }
     }
