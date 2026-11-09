@@ -14,6 +14,7 @@ public class MatchIntegrationManager : MonoBehaviour
     // 左右判定边界
     public Transform leftBoundary;
     public Transform rightBoundary;
+    [SerializeField] private SpriteRenderer overtimeArenaRenderer;
 
     // 每局常规时间
     public float roundDuration = 60f;
@@ -59,6 +60,8 @@ public class MatchIntegrationManager : MonoBehaviour
     private bool matchFinished;
     private bool timeExpired;
     private bool isOvertime;
+    private float overtimeStartedAt;
+    private OvertimeArenaCollapse overtimeArenaCollapse;
 
     private void Start()
     {
@@ -79,6 +82,20 @@ public class MatchIntegrationManager : MonoBehaviour
         // 记录原始边界位置，用于每局结束后恢复
         originalLeftBoundaryPosition = leftBoundary.position;
         originalRightBoundaryPosition = rightBoundary.position;
+
+        if (!overtimeArenaRenderer)
+        {
+            GameObject arenaObject = GameObject.Find("\u64C2\u53F0\u5E73\u53F0_Arena_Platform");
+            if (arenaObject)
+                overtimeArenaRenderer = arenaObject.GetComponent<SpriteRenderer>();
+        }
+
+        if (overtimeArenaRenderer)
+        {
+            overtimeArenaCollapse = GetComponent<OvertimeArenaCollapse>() ??
+                                   gameObject.AddComponent<OvertimeArenaCollapse>();
+            overtimeArenaCollapse.PrepareForMatch(overtimeArenaRenderer);
+        }
 
         if (originalLeftBoundaryPosition.x >=
             originalRightBoundaryPosition.x)
@@ -129,6 +146,9 @@ public class MatchIntegrationManager : MonoBehaviour
         {
             return;
         }
+
+        if (isOvertime && overtimeArenaCollapse)
+            overtimeArenaCollapse.UpdateOvertime(Time.unscaledTime - overtimeStartedAt);
 
         // 等待正式角色初始化
         if (player1.Motor == null ||
@@ -301,6 +321,14 @@ public class MatchIntegrationManager : MonoBehaviour
         ))
         {
             isOvertime = true;
+            overtimeStartedAt = Time.unscaledTime;
+            if (overtimeArenaRenderer)
+            {
+                overtimeArenaCollapse = overtimeArenaCollapse ??
+                                       GetComponent<OvertimeArenaCollapse>() ??
+                                       gameObject.AddComponent<OvertimeArenaCollapse>();
+                overtimeArenaCollapse.Begin(overtimeArenaRenderer, leftBoundary, rightBoundary);
+            }
 
             Debug.Log("双方失衡值相同，进入加时并开始缩圈！");
 
@@ -485,6 +513,7 @@ public class MatchIntegrationManager : MonoBehaviour
 
         // 先恢复边界，再重置角色和战斗状态
         ClearRingOutViews();
+        overtimeArenaCollapse?.ResetCollapse();
         ResetBoundaries();
         characterWorld.ResetAll();
         Physics2D.SyncTransforms();
@@ -492,6 +521,7 @@ public class MatchIntegrationManager : MonoBehaviour
         timeRemaining = roundDuration;
         timeExpired = false;
         isOvertime = false;
+        overtimeStartedAt = 0f;
         pendingOvertimeDangerLaunchPlayer1 = false;
         pendingOvertimeDangerLaunchPlayer2 = false;
         overtimeDangerKnockdownInProgress = false;
@@ -574,6 +604,7 @@ public class MatchIntegrationManager : MonoBehaviour
         player2Wins = 0;
 
         ClearRingOutViews();
+        overtimeArenaCollapse?.ResetCollapse();
         ResetBoundaries();
         characterWorld.ResetAll();
         Physics2D.SyncTransforms();
@@ -582,6 +613,7 @@ public class MatchIntegrationManager : MonoBehaviour
         matchFinished = false;
         timeExpired = false;
         isOvertime = false;
+        overtimeStartedAt = 0f;
         pendingOvertimeDangerLaunchPlayer1 = false;
         pendingOvertimeDangerLaunchPlayer2 = false;
         overtimeDangerKnockdownInProgress = false;
