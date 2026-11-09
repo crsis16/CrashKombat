@@ -25,8 +25,7 @@ public class MatchIntegrationManager : MonoBehaviour
     [SerializeField] private TMP_Text resultText;
     [SerializeField] private CanvasGroup resultGroup;
     [SerializeField] private UnityEngine.UI.Button restartButton;
-    [SerializeField] private TMP_Text roundCountdownText;
-    [SerializeField, Range(0, 5)] private int countdownSeconds = 3;
+    [SerializeField] private CountDownPanel countdownPanel;
     [SerializeField, Min(0f)] private float ringOutFallDistance = 3f;
     [SerializeField] private int ringOutSortingOrder = -11;
     private const float RingOutFallDuration = 2f;
@@ -547,21 +546,7 @@ public class MatchIntegrationManager : MonoBehaviour
             yield return null;
         SetPlayerControls(false);
 
-        for (int count = Mathf.Clamp(countdownSeconds, 0, 5); count > 0; count--)
-        {
-            if (roundCountdownText)
-            {
-                roundCountdownText.text = count.ToString();
-                roundCountdownText.enabled = true;
-            }
-            yield return new WaitForSeconds(1f);
-        }
-
-        if (roundCountdownText)
-        {
-            roundCountdownText.enabled = false;
-            roundCountdownText.text = string.Empty;
-        }
+        if (countdownPanel) yield return countdownPanel.Play();
         SetPlayerControls(true);
         isCountingDown = false;
     }
