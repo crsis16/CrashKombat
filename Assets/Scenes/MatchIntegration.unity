@@ -1361,6 +1361,26 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 142418871}
     m_Modifications:
+    - target: {fileID: 2751949465, guid: 86fa8266483dcab459c68ddabf45719b, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: fc66236382464d069f287afe8634d8f5, type: 3}
+    - target: {fileID: 5094188071, guid: 86fa8266483dcab459c68ddabf45719b, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 183.79
+      objectReference: {fileID: 0}
+    - target: {fileID: 5094188071, guid: 86fa8266483dcab459c68ddabf45719b, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 20.99
+      objectReference: {fileID: 0}
+    - target: {fileID: 5094188071, guid: 86fa8266483dcab459c68ddabf45719b, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -50
+      objectReference: {fileID: 0}
+    - target: {fileID: 5094188071, guid: 86fa8266483dcab459c68ddabf45719b, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 23
+      objectReference: {fileID: 0}
     - target: {fileID: 108345065978438375, guid: 86fa8266483dcab459c68ddabf45719b, type: 3}
       propertyPath: m_AnchoredPosition.x
       value: 78.77005
@@ -2166,6 +2186,9 @@ MonoBehaviour:
   combatConfig: {fileID: 11400000, guid: 55e87e42757548739e37233683058433, type: 2}
   simulationSpeed: 1
   enableHitstop: 1
+  enableBigLaunchSlowMotion: 1
+  bigLaunchSlowMotionDuration: 0.18
+  bigLaunchSlowMotionScale: 0.3
 --- !u!4 &422847163
 Transform:
   m_ObjectHideFlags: 0
@@ -5047,6 +5070,11 @@ MonoBehaviour:
   shakeDistance: 0.6
   normalPushShakeStrength: 0.35
   chargedPushShakeStrength: 0.9
+  player1PoseView: {fileID: 0}
+  player2PoseView: {fileID: 0}
+  knockdownHitShakeStrength: 0.45
+  landingShakeStrength: 1.25
+  landingShakeDecay: 0.4
 --- !u!1 &1410254783
 GameObject:
   m_ObjectHideFlags: 0
@@ -5632,7 +5660,6 @@ MonoBehaviour:
   countdownSeconds: 3
   ringOutFallDistance: 3
   ringOutSortingOrder: -11
-  overtimeShrinkSpeed: 0.5
   showDebugScore: 0
 --- !u!114 &1585644020
 MonoBehaviour:
@@ -7006,6 +7033,22 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 142418871}
     m_Modifications:
+    - target: {fileID: 5094188071, guid: 86fa8266483dcab459c68ddabf45719b, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 191.57
+      objectReference: {fileID: 0}
+    - target: {fileID: 5094188071, guid: 86fa8266483dcab459c68ddabf45719b, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 18.55
+      objectReference: {fileID: 0}
+    - target: {fileID: 5094188071, guid: 86fa8266483dcab459c68ddabf45719b, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 49.999992
+      objectReference: {fileID: 0}
+    - target: {fileID: 5094188071, guid: 86fa8266483dcab459c68ddabf45719b, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 22.1
+      objectReference: {fileID: 0}
     - target: {fileID: 1596655271726876602, guid: 86fa8266483dcab459c68ddabf45719b, type: 3}
       propertyPath: m_SizeDelta.x
       value: 166
@@ -7233,6 +7276,14 @@ PrefabInstance:
     - target: {fileID: 5768810592276885153, guid: 1436ad821d023494f80d924b5aeb1d84, type: 3}
       propertyPath: spawn.y
       value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 5852378608303753574, guid: 1436ad821d023494f80d924b5aeb1d84, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5852378608303753574, guid: 1436ad821d023494f80d924b5aeb1d84, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.7
       objectReference: {fileID: 0}
     - target: {fileID: 8458371117841834811, guid: 1436ad821d023494f80d924b5aeb1d84, type: 3}
       propertyPath: m_Name

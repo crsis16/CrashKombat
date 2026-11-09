@@ -76,6 +76,7 @@ namespace CrashKombat.Combat
 
             bool canRecover = snapshot.actionState != BActionState.Charging &&
                               snapshot.actionState != BActionState.Attacking &&
+                              snapshot.actionState != BActionState.Defeated &&
                               !snapshot.attackActive &&
                               !snapshot.isRetreating &&
                               !IsGrappling(snapshot.id) &&

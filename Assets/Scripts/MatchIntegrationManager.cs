@@ -32,16 +32,20 @@ public class MatchIntegrationManager : MonoBehaviour
     private bool isCountingDown;
     private bool ringOutInProgress;
     private int lastRoundWinner;
+    private bool pendingOvertimeDangerLaunchPlayer1;
+    private bool pendingOvertimeDangerLaunchPlayer2;
+    private bool overtimeDangerKnockdownInProgress;
+    private bool overtimeDangerPlayer1;
+    private bool overtimeDangerPlayer2;
+    private const float OvertimeKnockdownResolutionTimeout = 2.5f;
+    private float overtimeDangerKnockdownStartedAt;
 
-    // 加时缩圈速度：每侧每秒移动的距离
-    public float overtimeShrinkSpeed = 0.5f;
 
     private float timeRemaining;
 
     // 保存每局开始前的边界位置
     private Vector3 originalLeftBoundaryPosition;
     private Vector3 originalRightBoundaryPosition;
-    private float arenaCenterX;
 
     // 双方获胜局数
     private int player1Wins;
@@ -77,11 +81,6 @@ public class MatchIntegrationManager : MonoBehaviour
         originalLeftBoundaryPosition = leftBoundary.position;
         originalRightBoundaryPosition = rightBoundary.position;
 
-        arenaCenterX = (
-            originalLeftBoundaryPosition.x +
-            originalRightBoundaryPosition.x
-        ) / 2f;
-
         if (originalLeftBoundaryPosition.x >=
             originalRightBoundaryPosition.x)
         {
@@ -94,7 +93,35 @@ public class MatchIntegrationManager : MonoBehaviour
         }
 
         timeRemaining = roundDuration;
+        characterWorld.CombatEvent += OnCombatEvent;
         StartCoroutine(RoundCountdown());
+    }
+
+    private void OnDestroy()
+    {
+        if (characterWorld)
+            characterWorld.CombatEvent -= OnCombatEvent;
+    }
+
+    private void OnCombatEvent(BCombatEvent value)
+    {
+        if (!isOvertime || value.type != BCombatEventType.Knockdown)
+            return;
+
+        BCombatantState target = characterWorld.GetCombatState(value.targetId);
+        if (target == null || !target.IsDangerous)
+            return;
+
+        if (player1.Machine.PlayerId == value.targetId)
+        {
+            pendingOvertimeDangerLaunchPlayer1 = true;
+            player1.Machine.HoldKnockdownAtEnd();
+        }
+        else if (player2.Machine.PlayerId == value.targetId)
+        {
+            pendingOvertimeDangerLaunchPlayer2 = true;
+            player2.Machine.HoldKnockdownAtEnd();
+        }
     }
 
     private void Update()
@@ -113,19 +140,59 @@ public class MatchIntegrationManager : MonoBehaviour
             return;
         }
 
-        // 加时阶段向场地中心收缩边界
-        if (isOvertime)
-        {
-            ShrinkBoundaries();
-        }
-
         // 判断双方是否整个身体越过边界
         bool player1Out = IsOut(player1.Motor.BodyBounds);
         bool player2Out = IsOut(player2.Motor.BodyBounds);
-
         if (player1Out || player2Out)
         {
+            overtimeDangerKnockdownInProgress = false;
+            pendingOvertimeDangerLaunchPlayer1 = false;
+            pendingOvertimeDangerLaunchPlayer2 = false;
             StartCoroutine(ResolveRingOut(player1Out, player2Out));
+            return;
+        }
+
+        if (isOvertime && !overtimeDangerKnockdownInProgress)
+        {
+            if (IsDangerousKnockdown(player1))
+            {
+                pendingOvertimeDangerLaunchPlayer1 = true;
+                player1.Machine.HoldKnockdownAtEnd();
+            }
+            if (IsDangerousKnockdown(player2))
+            {
+                pendingOvertimeDangerLaunchPlayer2 = true;
+                player2.Machine.HoldKnockdownAtEnd();
+            }
+        }
+        if (!overtimeDangerKnockdownInProgress &&
+            (pendingOvertimeDangerLaunchPlayer1 || pendingOvertimeDangerLaunchPlayer2))
+            BeginOvertimeDangerKnockdown();
+
+        if (overtimeDangerKnockdownInProgress)
+        {
+            bool player1Held = !overtimeDangerPlayer1 || player1.Machine.IsHoldingKnockdownPose;
+            bool player2Held = !overtimeDangerPlayer2 || player2.Machine.IsHoldingKnockdownPose;
+            bool timedOut = Time.unscaledTime - overtimeDangerKnockdownStartedAt >=
+                OvertimeKnockdownResolutionTimeout;
+            if (timedOut)
+            {
+                if (overtimeDangerPlayer1 && !player1Held)
+                    player1.Machine.ForceHoldKnockdownPose();
+                if (overtimeDangerPlayer2 && !player2Held)
+                    player2.Machine.ForceHoldKnockdownPose();
+            }
+
+            if ((player1Held && player2Held) || timedOut)
+            {
+                overtimeDangerKnockdownInProgress = false;
+                if (overtimeDangerPlayer1 && overtimeDangerPlayer2)
+                    FinishRound("Both players were knocked down in overtime.", 0);
+                else if (overtimeDangerPlayer1)
+                    FinishRound("Player 1 was knocked down in overtime.", 2);
+                else
+                    FinishRound("Player 2 was knocked down in overtime.", 1);
+            }
             return;
         }
 
@@ -183,31 +250,6 @@ public class MatchIntegrationManager : MonoBehaviour
             resultText.text = "PLAYER " + lastRoundWinner
                 + (matchFinished ? "\nMATCH WINNER" : "\nROUND WINNER");
         }
-    }
-
-    // 让左右边界向初始场地中心移动
-    private void ShrinkBoundaries()
-    {
-        float distance = Mathf.Max(0f, overtimeShrinkSpeed)
-                         * Time.deltaTime;
-
-        Vector3 leftPosition = leftBoundary.position;
-        Vector3 rightPosition = rightBoundary.position;
-
-        leftPosition.x = Mathf.MoveTowards(
-            leftPosition.x,
-            arenaCenterX,
-            distance
-        );
-
-        rightPosition.x = Mathf.MoveTowards(
-            rightPosition.x,
-            arenaCenterX,
-            distance
-        );
-
-        leftBoundary.position = leftPosition;
-        rightBoundary.position = rightPosition;
     }
 
     // 将边界恢复到本场比赛开始时的位置
@@ -289,10 +331,47 @@ public class MatchIntegrationManager : MonoBehaviour
                bodyBounds.min.x > rightBoundary.position.x;
     }
 
+    private bool IsDangerousKnockdown(CharacterActor actor)
+    {
+        if (!actor || actor.Machine == null || actor.Machine.State != CharacterState.KnockedDown)
+            return false;
+
+        BCombatantState state = characterWorld.GetCombatState(actor.Machine.PlayerId);
+        return state != null && state.IsDangerous;
+    }
+    private void BeginOvertimeDangerKnockdown()
+    {
+        overtimeDangerKnockdownInProgress = true;
+        overtimeDangerKnockdownStartedAt = Time.unscaledTime;
+        overtimeDangerPlayer1 = pendingOvertimeDangerLaunchPlayer1;
+        overtimeDangerPlayer2 = pendingOvertimeDangerLaunchPlayer2;
+        pendingOvertimeDangerLaunchPlayer1 = false;
+        pendingOvertimeDangerLaunchPlayer2 = false;
+
+        if (overtimeDangerPlayer1)
+        {
+            player1.Machine.HoldKnockdownAtEnd();
+            player1.Machine.SuspendInputGestures();
+            player1.InputSource?.SetReceiving(false);
+        }
+        else
+            player1.SetControlsEnabled(false);
+
+        if (overtimeDangerPlayer2)
+        {
+            player2.Machine.HoldKnockdownAtEnd();
+            player2.Machine.SuspendInputGestures();
+            player2.InputSource?.SetReceiving(false);
+        }
+        else
+            player2.SetControlsEnabled(false);
+    }
     // winner：0 表示重赛，1 或 2 表示对应玩家获胜
     private IEnumerator ResolveRingOut(bool player1Out, bool player2Out)
     {
         ringOutInProgress = true;
+        pendingOvertimeDangerLaunchPlayer1 = false;
+        pendingOvertimeDangerLaunchPlayer2 = false;
         CharacterActor[] actors = { player1, player2 };
         bool[] ringedOut = { player1Out, player2Out };
         Vector2[] fallStarts = new Vector2[actors.Length];
@@ -414,6 +493,11 @@ public class MatchIntegrationManager : MonoBehaviour
         timeRemaining = roundDuration;
         timeExpired = false;
         isOvertime = false;
+        pendingOvertimeDangerLaunchPlayer1 = false;
+        pendingOvertimeDangerLaunchPlayer2 = false;
+        overtimeDangerKnockdownInProgress = false;
+        overtimeDangerPlayer1 = false;
+        overtimeDangerPlayer2 = false;
         roundFinished = false;
         lastRoundWinner = 0;
 
@@ -513,6 +597,11 @@ public class MatchIntegrationManager : MonoBehaviour
         matchFinished = false;
         timeExpired = false;
         isOvertime = false;
+        pendingOvertimeDangerLaunchPlayer1 = false;
+        pendingOvertimeDangerLaunchPlayer2 = false;
+        overtimeDangerKnockdownInProgress = false;
+        overtimeDangerPlayer1 = false;
+        overtimeDangerPlayer2 = false;
         roundFinished = false;
         lastRoundWinner = 0;
 

@@ -413,6 +413,21 @@ public sealed class BCombatResolverTests
     }
 
     [Test]
+    public void BalanceDoesNotRecoverWhileCharacterIsDefeated()
+    {
+        config.balanceRecoveryDelay = 0f;
+        resolver.ResetCombatant(2, 105f);
+        BCombatantSnapshot defeated = Snapshot(2, 0f, false, 0, 0f, 0f);
+        defeated.actionState = BActionState.Defeated;
+
+        resolver.Tick(5f, defeated);
+
+        BCombatantState state = resolver.GetOrCreateState(2);
+        Assert.That(state.Balance, Is.EqualTo(105f).Within(0.001f));
+        Assert.That(state.IsDangerous, Is.True);
+    }
+
+    [Test]
     public void SameAttackCannotHitSameTargetTwice()
     {
         BCombatantSnapshot attacker = Snapshot(1, 2f, true, 99, 0f, 1f);

@@ -92,6 +92,33 @@ namespace CrashKombat.Characters.Tests
             machine.ApplyReaction(CharacterState.KnockedDown,Vector2.zero,1.2f);
             Assert.AreEqual("BigLaunch",CharacterPoseView.SelectAnimation(new CharacterSnapshot(machine)));
         }
+
+        [Test] public void KnockdownCanHoldItsFinalPoseAfterTheActionCompletes()
+        {
+            machine.ApplyReaction(CharacterState.KnockedDown,Vector2.right,1.2f);
+            machine.HoldKnockdownAtEnd();
+
+            Advance(1.3f);
+            Assert.AreEqual(CharacterState.KnockedDown,machine.State);
+            Assert.IsTrue(machine.IsHoldingKnockdownPose);
+            Assert.AreEqual(0f,machine.StateRemaining,.001f);
+
+            Vector2 heldPosition = machine.Position;
+            Advance(.2f);
+            machine.SetControlsEnabled(false);
+            Assert.AreEqual(heldPosition,machine.Position);
+            Assert.AreEqual(CharacterState.KnockedDown,machine.State);
+
+            machine.Reset(Vector2.zero);
+            Assert.IsFalse(machine.IsHoldingKnockdownPose);
+            Assert.AreEqual(CharacterState.Idle,machine.State);
+
+            machine.ForceHoldKnockdownPose();
+            Assert.AreEqual(CharacterState.KnockedDown,machine.State);
+            Assert.IsTrue(machine.IsHoldingKnockdownPose);
+            Advance(.2f);
+            Assert.AreEqual(CharacterState.KnockedDown,machine.State);
+        }
         [Test] public void LongAttackReleaseDashesWithoutForwardPress()
         {
             Input(0,E(CharacterButton.Right,true,0),E(CharacterButton.Attack,true,0)); Advance(.4f);

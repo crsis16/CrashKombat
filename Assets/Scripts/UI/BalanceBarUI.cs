@@ -1,5 +1,6 @@
 using CrashKombat.Characters;
 using TMPro;
+using System;
 using UnityEngine;
 
 namespace CrashKombat.UI
@@ -12,9 +13,13 @@ namespace CrashKombat.UI
         [SerializeField] private Color playerOneColor = new Color(0.2f, 0.75f, 0.95f);
         [SerializeField] private Color playerTwoColor = new Color(1f, 0.58f, 0.25f);
         [SerializeField] private Color dangerColor = new Color(0.95f, 0.2f, 0.18f);
+        [SerializeField, Min(1f)] private float dangerFlameFramesPerSecond = 10f;
 
         private TMP_Text playerOneValueText;
         private TMP_Text playerTwoValueText;
+
+        private static Sprite[] playerOneDangerFrames;
+        private static Sprite[] playerTwoDangerFrames;
 
         private void Awake()
         {
@@ -68,7 +73,11 @@ namespace CrashKombat.UI
             fillImage.fillAmount = 0f;
         }
 
-        private void UpdateFill(CharacterActor actor, UnityEngine.UI.Image fillImage, Color playerColor, TMP_Text valueText)
+        private void UpdateFill(
+            CharacterActor actor,
+            UnityEngine.UI.Image fillImage,
+            Color playerColor,
+            TMP_Text valueText)
         {
             if (!actor || !fillImage || actor.Machine == null)
                 return;
@@ -82,6 +91,7 @@ namespace CrashKombat.UI
             fillImage.fillAmount = fillRatio;
 
             fillImage.color = state.IsDangerous ? dangerColor : playerColor;
+            UpdateDangerFlame(actor, fillImage, state.Balance);
 
             if (valueText)
             {
@@ -89,6 +99,65 @@ namespace CrashKombat.UI
                 int maximum = Mathf.RoundToInt(maxBalance);
                 valueText.SetText("{0}/{1}", current, maximum);
             }
+        }
+
+        private void UpdateDangerFlame(
+            CharacterActor actor,
+            UnityEngine.UI.Image fillImage,
+            float balance)
+        {
+            Transform parent = fillImage.transform.parent;
+            UnityEngine.UI.Image flame = parent
+                ? parent.Find("DangerFlame")?.GetComponent<UnityEngine.UI.Image>()
+                : null;
+            if (!flame)
+                return;
+
+            if (balance <= world.DangerBalanceThreshold)
+            {
+                flame.enabled = false;
+                return;
+            }
+
+            Sprite[] frames = actor.Machine.PlayerId == 1
+                ? GetPlayerOneDangerFrames()
+                : GetPlayerTwoDangerFrames();
+            if (frames == null || frames.Length == 0)
+                return;
+
+            int frameIndex = Mathf.FloorToInt(Time.unscaledTime * dangerFlameFramesPerSecond)
+                             % frames.Length;
+            flame.enabled = true;
+            flame.sprite = frames[frameIndex];
+        }
+
+        private static Sprite[] GetPlayerOneDangerFrames()
+        {
+            if (playerOneDangerFrames == null)
+                playerOneDangerFrames = LoadDangerFrames("BalanceFlames/RedFlame");
+            return playerOneDangerFrames;
+        }
+
+        private static Sprite[] GetPlayerTwoDangerFrames()
+        {
+            if (playerTwoDangerFrames == null)
+                playerTwoDangerFrames = LoadDangerFrames("BalanceFlames/BlueFlame");
+            return playerTwoDangerFrames;
+        }
+
+        private static Sprite[] LoadDangerFrames(string resourcePrefix)
+        {
+            var frames = new Sprite[4];
+            for (int i = 0; i < frames.Length; i++)
+            {
+                frames[i] = Resources.Load<Sprite>(resourcePrefix + "_" + i);
+                if (!frames[i])
+                {
+                    Debug.LogError("Could not load danger flame frame: " + resourcePrefix + "_" + i);
+                    return Array.Empty<Sprite>();
+                }
+            }
+            return frames;
         }
     }
 }

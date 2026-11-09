@@ -33,6 +33,8 @@ namespace CrashKombat.Characters
         public float AttackStrength { get; private set; }
         public float BackstepCooldown { get; private set; }
         public bool ControlsEnabled { get; private set; } = true;
+        public bool IsHoldingKnockdownPose { get; private set; }
+        private bool holdKnockdownAtEnd;
         public bool LeftHeld { get; private set; }
         public bool RightHeld { get; private set; }
         public bool AttackHeld { get; private set; }
@@ -79,6 +81,7 @@ namespace CrashKombat.Characters
         {
             if (dt < 0 || float.IsNaN(dt) || float.IsInfinity(dt))
                 throw new ArgumentOutOfRangeException(nameof(dt));
+            if (IsHoldingKnockdownPose) { Velocity = Vector2.zero; return; }
             inputNow = double.IsNaN(now) ? inputNow + dt : now;
             if (!ControlsEnabled) { Velocity = Vector2.zero; return; }
             BackstepCooldown = Mathf.Max(0, BackstepCooldown - dt);
@@ -120,7 +123,11 @@ namespace CrashKombat.Characters
                     slice = Mathf.Min(slice, StateRemaining - CancelWindow);
                 Integrate(slice);
                 age += slice; remaining -= slice;
-                if (timed && age >= duration - 0.000001f) CompleteTimedState();
+                if (timed && age >= duration - 0.000001f)
+                {
+                    CompleteTimedState();
+                    if (IsHoldingKnockdownPose) { remaining = 0f; break; }
+                }
                 else if (!TryCancelAtTail() && remaining <= 0.000001f) break;
             }
             if (State == CharacterState.Grappling) Position += grappleMotion;
@@ -278,6 +285,12 @@ namespace CrashKombat.Characters
 
         private void CompleteTimedState()
         {
+            if (State == CharacterState.KnockedDown && holdKnockdownAtEnd)
+            {
+                IsHoldingKnockdownPose = true;
+                Velocity = Vector2.zero;
+                return;
+            }
             if (State == CharacterState.Dashing)
             {
                 recoveryCanCancel = false; // A whiff keeps its complete recovery.
@@ -445,15 +458,32 @@ namespace CrashKombat.Characters
             else if (State == CharacterState.Moving) ChangeState(CharacterState.Idle);
         }
 
+        public void HoldKnockdownAtEnd()
+        {
+            if (State == CharacterState.KnockedDown)
+                holdKnockdownAtEnd = true;
+        }
+
+        public void ForceHoldKnockdownPose()
+        {
+            if (State != CharacterState.KnockedDown)
+                ChangeState(CharacterState.KnockedDown, Mathf.Max(0.01f, tuning.knockdownDuration));
+            age = duration;
+            holdKnockdownAtEnd = true;
+            IsHoldingKnockdownPose = true;
+            Velocity = Vector2.zero;
+        }
+
         public void SetControlsEnabled(bool enabled)
         {
             ClearInput(); ControlsEnabled = enabled; Velocity = Vector2.zero;
-            if (!enabled) { grappleMotion = Vector2.zero; ChangeState(CharacterState.Idle); }
+            if (!enabled) { grappleMotion = Vector2.zero; if (!IsHoldingKnockdownPose) ChangeState(CharacterState.Idle); }
         }
 
         public void Reset(Vector2 spawn)
         {
             ClearInput(); requireAttackRelease = false;
+            holdKnockdownAtEnd = IsHoldingKnockdownPose = false;
             ControlsEnabled = true;
             BackstepCooldown = 0; Position = spawn; Velocity = Vector2.zero;
             forcedVelocity = grappleMotion = Vector2.zero;
