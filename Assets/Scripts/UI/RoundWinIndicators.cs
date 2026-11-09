@@ -10,6 +10,8 @@ namespace CrashKombat.UI
         [SerializeField] private UnityEngine.UI.Image[] playerTwoBalls = new UnityEngine.UI.Image[2];
         [Tooltip("Optional replacement for the circular placeholder sprite.")]
         [SerializeField] private Sprite ballSprite;
+        [SerializeField] private Sprite emptyBallSprite;
+        [SerializeField] private Sprite filledBallSprite;
         [SerializeField] private Color unlitColor = new Color(0.20f, 0.14f, 0.16f, 1f);
         [SerializeField] private Color playerOneLitColor = new Color(1f, 0.23f, 0.18f, 1f);
         [SerializeField] private Color playerTwoLitColor = new Color(0.08f, 0.75f, 1f, 1f);
@@ -45,8 +47,17 @@ namespace CrashKombat.UI
             {
                 UnityEngine.UI.Image ball = balls[i];
                 if (!ball) continue;
-                if (ballSprite) ball.sprite = ballSprite;
-                ball.color = i < Mathf.Clamp(wins, 0, 2) ? litColor : unlitColor;
+                bool lit = i < Mathf.Clamp(wins, 0, 2);
+                if (emptyBallSprite && filledBallSprite)
+                {
+                    ball.sprite = lit ? filledBallSprite : emptyBallSprite;
+                    ball.color = Color.white;
+                }
+                else
+                {
+                    if (ballSprite) ball.sprite = ballSprite;
+                    ball.color = lit ? litColor : unlitColor;
+                }
                 ball.raycastTarget = false;
             }
         }
