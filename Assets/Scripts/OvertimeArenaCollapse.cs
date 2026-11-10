@@ -21,7 +21,10 @@ public sealed class OvertimeArenaCollapse : MonoBehaviour
     private SpriteRenderer fossilRenderer;
     private Coroutine fallRoutine;
     private bool initialized;
+    private bool paused;
     private int currentStage;
+
+    public void SetPaused(bool value) => paused = value;
 
     public void PrepareForMatch(SpriteRenderer arenaRenderer)
     {
@@ -55,6 +58,7 @@ public sealed class OvertimeArenaCollapse : MonoBehaviour
         }
 
         ResetCollapse();
+        paused = false;
         currentStage = 1;
         arena.sprite = stage1Sprite;
         CreateFossilBackground();
@@ -89,6 +93,8 @@ public sealed class OvertimeArenaCollapse : MonoBehaviour
     {
         if (!initialized)
             return;
+
+        paused = false;
 
         if (fallRoutine != null)
         {
@@ -244,6 +250,11 @@ public sealed class OvertimeArenaCollapse : MonoBehaviour
         float elapsed = 0f;
         while (elapsed < FallDuration)
         {
+            if (paused)
+            {
+                yield return null;
+                continue;
+            }
             elapsed += Time.unscaledDeltaTime;
             float progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / FallDuration));
             for (int i = 0; i < pieceIndices.Length; i++)
@@ -258,7 +269,13 @@ public sealed class OvertimeArenaCollapse : MonoBehaviour
             pieces[index].transform.localPosition = Vector3.zero;
         }
 
-        yield return new WaitForSecondsRealtime(1.2f);
+        float cleanupDelay = 0f;
+        while (cleanupDelay < 1.2f)
+        {
+            if (!paused)
+                cleanupDelay += Time.unscaledDeltaTime;
+            yield return null;
+        }
         foreach (Transform child in arena.transform)
         {
             if (child.name.StartsWith("CollapseEffect"))
@@ -318,6 +335,11 @@ public sealed class OvertimeArenaCollapse : MonoBehaviour
 
         while (elapsed < duration && effect)
         {
+            if (paused)
+            {
+                yield return null;
+                continue;
+            }
             elapsed += Time.unscaledDeltaTime;
             float progress = Mathf.Clamp01(elapsed / duration);
             float fade = 1f - progress;

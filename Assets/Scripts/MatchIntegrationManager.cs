@@ -65,6 +65,9 @@ public class MatchIntegrationManager : MonoBehaviour
     private bool isOvertime;
     private float overtimeStartedAt;
     private OvertimeArenaCollapse overtimeArenaCollapse;
+    private MatchItemSystem itemSystem;
+    private bool itemUseInProgress;
+    private const float ItemUseFrameDuration = 1f / 6f;
 
     private void Start()
     {
@@ -100,6 +103,11 @@ public class MatchIntegrationManager : MonoBehaviour
             overtimeArenaCollapse.PrepareForMatch(overtimeArenaRenderer);
         }
 
+        itemSystem = GetComponent<MatchItemSystem>() ?? gameObject.AddComponent<MatchItemSystem>();
+        itemSystem.Configure(characterWorld, player1, player2, overtimeArenaRenderer, leftBoundary, rightBoundary);
+        itemSystem.ItemCollected += OnItemCollected;
+        itemSystem.BeginRound(roundDuration);
+
         if (originalLeftBoundaryPosition.x >=
             originalRightBoundaryPosition.x)
         {
@@ -120,6 +128,8 @@ public class MatchIntegrationManager : MonoBehaviour
     {
         if (characterWorld)
             characterWorld.CombatEvent -= OnCombatEvent;
+        if (itemSystem)
+            itemSystem.ItemCollected -= OnItemCollected;
     }
 
     private void OnCombatEvent(BCombatEvent value)
@@ -145,13 +155,17 @@ public class MatchIntegrationManager : MonoBehaviour
 
     private void Update()
     {
-        if (roundFinished || isCountingDown || ringOutInProgress)
+        if (roundFinished || isCountingDown || ringOutInProgress || itemUseInProgress)
         {
             return;
         }
 
-        if (isOvertime && overtimeArenaCollapse)
-            overtimeArenaCollapse.UpdateOvertime(Time.unscaledTime - overtimeStartedAt);
+        if (isOvertime)
+        {
+            float overtimeElapsed = Time.unscaledTime - overtimeStartedAt;
+            if (overtimeArenaCollapse)
+                overtimeArenaCollapse.UpdateOvertime(overtimeElapsed);
+        }
 
         // 等待正式角色初始化
         if (player1.Motor == null ||
@@ -221,10 +235,14 @@ public class MatchIntegrationManager : MonoBehaviour
         // 加时阶段不再进行常规倒计时
         if (isOvertime)
         {
+            itemSystem?.Tick(Time.deltaTime, timeRemaining);
             return;
         }
 
         timeRemaining -= Time.deltaTime;
+        itemSystem?.Tick(Time.deltaTime, timeRemaining);
+        if (itemUseInProgress)
+            return;
 
         if (timeRemaining <= 0f)
         {
@@ -292,6 +310,7 @@ public class MatchIntegrationManager : MonoBehaviour
     // 常规时间结束时比较双方失衡值
     private void JudgeTimeUp()
     {
+        itemSystem?.CloseSpawnWindow();
         int player1Id = player1.Machine.PlayerId;
         int player2Id = player2.Machine.PlayerId;
 
@@ -481,6 +500,7 @@ public class MatchIntegrationManager : MonoBehaviour
     // winner 0 means draw; 1 or 2 awards the round.
     private void FinishRound(string result, int winner)
     {
+        itemSystem?.EndRound();
         lastRoundWinner = winner;
         roundFinished = true;
 
@@ -530,6 +550,7 @@ public class MatchIntegrationManager : MonoBehaviour
         Physics2D.SyncTransforms();
 
         timeRemaining = roundDuration;
+        itemSystem?.BeginRound(roundDuration);
         timeExpired = false;
         isOvertime = false;
         overtimeStartedAt = 0f;
@@ -621,6 +642,7 @@ public class MatchIntegrationManager : MonoBehaviour
         Physics2D.SyncTransforms();
 
         timeRemaining = roundDuration;
+        itemSystem?.BeginRound(roundDuration);
         matchFinished = false;
         timeExpired = false;
         isOvertime = false;
@@ -636,5 +658,53 @@ public class MatchIntegrationManager : MonoBehaviour
         StartCoroutine(RoundCountdown());
 
         Debug.Log("整场比赛重新开始，比分 0 : 0");
+    }
+
+    private void OnItemCollected(CharacterActor collector, MatchItemType itemType)
+    {
+        if (!itemUseInProgress && collector)
+            StartCoroutine(PlayItemUse(collector, itemType));
+    }
+
+    private IEnumerator PlayItemUse(CharacterActor collector, MatchItemType itemType)
+    {
+        itemUseInProgress = true;
+        float pauseStartedAt = Time.unscaledTime;
+        player1?.BeginItemUsePause();
+        player2?.BeginItemUsePause();
+        characterWorld.ItemUsePaused = true;
+        overtimeArenaCollapse?.SetPaused(true);
+
+        CharacterPoseView pose = collector.GetComponentInChildren<CharacterPoseView>();
+        Sprite[] frames = itemSystem.LoadUseFrames(collector.Machine.PlayerId, itemType);
+        try
+        {
+            if (frames.Length == 0)
+            {
+                Debug.LogError("Item-use animation has no imported frames for " + itemType + ".");
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+            else
+            {
+                foreach (Sprite frame in frames)
+                {
+                    pose?.SetItemUseFrame(frame);
+                    yield return new WaitForSecondsRealtime(ItemUseFrameDuration);
+                }
+            }
+
+            itemSystem.Apply(itemType, collector.Machine.PlayerId);
+        }
+        finally
+        {
+            pose?.ClearItemUseFrame();
+            overtimeArenaCollapse?.SetPaused(false);
+            characterWorld.ItemUsePaused = false;
+            if (isOvertime)
+                overtimeStartedAt += Time.unscaledTime - pauseStartedAt;
+            player1?.EndItemUsePause();
+            player2?.EndItemUsePause();
+            itemUseInProgress = false;
+        }
     }
 }

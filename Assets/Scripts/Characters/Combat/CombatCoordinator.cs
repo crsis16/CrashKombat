@@ -132,9 +132,11 @@ namespace CrashKombat.Combat
         {
             if (separation <= 0f) return;
             if (left.forwardMoveActive && !right.forwardMoveActive)
-                rightPosition.x += (left.facingSign == 0 ? 1 : left.facingSign) * separation;
+                rightPosition.x += (left.facingSign == 0 ? 1 : left.facingSign) * separation *
+                    DistanceScale(left.id, right.id);
             else if (right.forwardMoveActive && !left.forwardMoveActive)
-                leftPosition.x += (right.facingSign == 0 ? -1 : right.facingSign) * separation;
+                leftPosition.x += (right.facingSign == 0 ? -1 : right.facingSign) * separation *
+                    DistanceScale(right.id, left.id);
             else
             {
                 float direction = rightPosition.x >= leftPosition.x ? 1f : -1f;
@@ -215,6 +217,7 @@ namespace CrashKombat.Combat
         {
             CharacterActor source = Find(value.sourceId);
             CharacterActor target = Find(value.targetId);
+            value = value.WithKnockbackDistance(value.knockbackDistance * DistanceScale(source, target));
             bool chargedHit = source && source.Machine.State == CharacterState.Dashing;
             BCombatantSnapshot? attack = resolvingLeft?.id == value.sourceId ? resolvingLeft :
                 resolvingRight?.id == value.sourceId ? resolvingRight : null;
@@ -317,6 +320,17 @@ namespace CrashKombat.Combat
             foreach (CharacterActor actor in actors)
                 if (actor && actor.Machine != null && actor.Machine.PlayerId == id) return actor;
             return null;
+        }
+
+        private float DistanceScale(int sourceId, int targetId) =>
+            DistanceScale(Find(sourceId), Find(targetId));
+
+        private static float DistanceScale(CharacterActor source, CharacterActor target)
+        {
+            bool selfReaction = source && target && source.Machine.PlayerId == target.Machine.PlayerId;
+            float outgoing = source && !selfReaction ? Mathf.Max(0f, source.OutgoingPushDistanceMultiplier) : 1f;
+            float incoming = target ? Mathf.Max(0f, target.IncomingPushDistanceMultiplier) : 1f;
+            return outgoing * incoming;
         }
 
         private void Unbind()

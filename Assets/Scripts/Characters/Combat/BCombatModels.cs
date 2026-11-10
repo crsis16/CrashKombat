@@ -103,6 +103,10 @@ namespace CrashKombat.Combat
             new BCombatEvent(type, sourceId, targetId, balanceDelta, knockbackDistance, canKnockDown,
                 directionSign, charged);
 
+        public BCombatEvent WithKnockbackDistance(float distance) =>
+            new BCombatEvent(type, sourceId, targetId, balanceDelta, distance, canKnockDown,
+                directionSign, isChargedAttack);
+
         public override string ToString()
         {
             return $"{type}: {sourceId}->{targetId}, balance={balanceDelta:0.##}, knockback={knockbackDistance:0.##}, direction={directionSign}, knockdown={canKnockDown}";

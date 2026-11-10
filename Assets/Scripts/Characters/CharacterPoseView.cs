@@ -28,6 +28,8 @@ namespace CrashKombat.Characters
         private float ringOutProgress = -1f;
         private int ringOutSortingOrder;
         private bool ringOutSortingActive;
+        private bool itemUseOverride;
+        private Sprite itemUseFrame;
         public void Configure(CharacterActor owner, Transform shape, Transform facingArrow, Transform bar)
         { actor = owner; visual = shape; arrow = facingArrow; chargeBar = bar; }
 
@@ -57,6 +59,18 @@ namespace CrashKombat.Characters
         {
             ringOutProgress = -1f;
             RestoreRingOutSorting();
+        }
+
+        public void SetItemUseFrame(Sprite frame)
+        {
+            itemUseFrame = frame;
+            itemUseOverride = frame;
+        }
+
+        public void ClearItemUseFrame()
+        {
+            itemUseOverride = false;
+            itemUseFrame = null;
         }
 
         public void RestoreRingOutSorting()
@@ -162,6 +176,11 @@ namespace CrashKombat.Characters
                 && visual && ringOutProgress < 0f && actor.Machine.State == CharacterState.Charging);
             if (!actor || !actor.isActiveAndEnabled || actor.Machine == null || !visual)
             { showingKnockdown = false; return; }
+            if (itemUseOverride)
+            {
+                if (spriteRenderer) spriteRenderer.sprite = itemUseFrame;
+                return;
+            }
             if (ringOutProgress >= 0f)
             {
                 showingKnockdown = false;

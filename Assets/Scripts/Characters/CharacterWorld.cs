@@ -22,8 +22,10 @@ namespace CrashKombat.Characters
         private float hitstopRemaining;
         private CombatCoordinator combat;
         private BCombatConfig runtimeCombatConfig;
+        private bool itemUsePaused;
         public const float FixedStep = 0.02f;
         public float SimulationSpeed { get => simulationSpeed; set => simulationSpeed = Mathf.Clamp(value, 0.1f, 2); }
+        public bool ItemUsePaused { get => itemUsePaused; set { itemUsePaused = value; if (value) accumulator = 0f; } }
         public bool EnableHitstop { get => enableHitstop; set { enableHitstop = value; if (!value) hitstopRemaining = 0; } }
         public float HitstopRemaining => hitstopRemaining;
         public float BigLaunchSlowMotionRemaining => bigLaunchSlowMotionRemaining;
@@ -48,6 +50,7 @@ namespace CrashKombat.Characters
 
         public void AdvanceFrame(float realDeltaTime)
         {
+            if (itemUsePaused) return;
             realDeltaTime = Mathf.Max(0f, realDeltaTime);
             if (hitstopRemaining > 0f)
             {
@@ -101,6 +104,7 @@ namespace CrashKombat.Characters
 
         public void ResetAll()
         {
+            itemUsePaused = false;
             accumulator = 0;
             hitstopRemaining = 0f;
             bigLaunchSlowMotionRemaining = 0f;

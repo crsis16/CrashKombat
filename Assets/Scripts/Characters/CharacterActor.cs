@@ -27,6 +27,8 @@ namespace CrashKombat.Characters
         public CharacterMotor Motor { get; private set; }
         public CharacterTuning Tuning => tuning;
         public CharacterInputSource InputSource => input;
+        public float OutgoingPushDistanceMultiplier { get; set; } = 1f;
+        public float IncomingPushDistanceMultiplier { get; set; } = 1f;
         public CharacterSnapshot Snapshot => new CharacterSnapshot(Machine);
         public event Action<CharacterSnapshot> SnapshotUpdated;
         public event Action<CharacterActor, double> GrappleAttackPressed;
@@ -77,6 +79,17 @@ namespace CrashKombat.Characters
 
         public void SetControlsEnabled(bool enabled)
         { Machine?.SetControlsEnabled(enabled); UpdateReception(); }
+
+        public void BeginItemUsePause() => input?.BeginItemUsePause();
+
+        public void EndItemUsePause()
+        {
+            if (Machine == null || input == null) return;
+            input.EndItemUsePause(InputState.currentTime);
+            input.DrainTo(events);
+            Machine.Step(0f, events, InputState.currentTime);
+            SnapshotUpdated?.Invoke(Snapshot);
+        }
 
         public void ResetCharacter()
         {
