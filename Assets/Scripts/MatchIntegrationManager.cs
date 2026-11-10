@@ -29,6 +29,9 @@ public class MatchIntegrationManager : MonoBehaviour
     [SerializeField, Min(0f)] private float ringOutFallDistance = 3f;
     [SerializeField] private int ringOutSortingOrder = -11;
     private const float RingOutFallDuration = 2f;
+    [SerializeField] private UnityEngine.UI.Image resultArt;
+    [SerializeField] private Sprite player1WinArt;
+    [SerializeField] private Sprite player2WinArt;
     private bool isCountingDown;
     private bool ringOutInProgress;
     private int lastRoundWinner;
@@ -247,8 +250,16 @@ public class MatchIntegrationManager : MonoBehaviour
             restartButton.gameObject.SetActive(showRestart);
         bool showResult = roundFinished;
         if (resultGroup) resultGroup.alpha = showResult ? 1f : 0f;
+        Sprite winnerArt = lastRoundWinner == 1 ? player1WinArt
+            : lastRoundWinner == 2 ? player2WinArt : null;
+        bool useArt = showResult && !timeExpired && winnerArt != null && resultArt;
+        if (resultArt)
+        {
+            resultArt.sprite = useArt ? winnerArt : null;
+            resultArt.color = useArt ? Color.white : new Color(0.04f, 0.05f, 0.08f, 0.9f);
+        }
         if (!resultText) return;
-        resultText.enabled = showResult;
+        resultText.enabled = showResult && !useArt;
         if (!showResult) return;
 
         if (timeExpired)
