@@ -31,6 +31,14 @@ namespace CrashKombat.Characters
         public void Configure(CharacterActor owner, Transform shape, Transform facingArrow, Transform bar)
         { actor = owner; visual = shape; arrow = facingArrow; chargeBar = bar; }
 
+        private void Awake() => SetChargeBarVisible(false);
+
+        private void SetChargeBarVisible(bool visible)
+        {
+            if (chargeBar) chargeBar.gameObject.SetActive(visible);
+            if (chargeFill) chargeFill.gameObject.SetActive(visible);
+        }
+
         public void SetRingOutProgress(float progress, int sortingOrder)
         {
             ringOutProgress = Mathf.Clamp01(progress);
@@ -150,6 +158,8 @@ namespace CrashKombat.Characters
 
         private void LateUpdate()
         {
+            SetChargeBarVisible(actor && actor.isActiveAndEnabled && actor.Machine != null
+                && visual && ringOutProgress < 0f && actor.Machine.State == CharacterState.Charging);
             if (!actor || !actor.isActiveAndEnabled || actor.Machine == null || !visual)
             { showingKnockdown = false; return; }
             if (ringOutProgress >= 0f)
@@ -233,7 +243,11 @@ namespace CrashKombat.Characters
             }
         }
 
-        private void OnDisable() => showingKnockdown = false;
+        private void OnDisable()
+        {
+            showingKnockdown = false;
+            SetChargeBarVisible(false);
+        }
 
         private void OnDrawGizmos()
         {

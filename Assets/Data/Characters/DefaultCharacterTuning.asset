@@ -23,11 +23,11 @@ MonoBehaviour:
   dashMaxDistance: 3
   dashMinDuration: 0.2
   dashMaxDuration: 0.42
-  dashRecovery: 0.14
-  dashHitRecovery: 0.1
+  dashRecovery: 0.001
+  dashHitRecovery: 0.06
   dashBrakeDuration: 0.1
   doubleTapWindow: 0.2
-  backstepDistance: 1
+  backstepDistance: 1.7
   backstepDuration: 0.13
   backstepRecovery: 0.12
   backstepCooldown: 0.7
@@ -36,6 +36,5 @@ MonoBehaviour:
   directionBufferTime: 0.08
   actionCancelWindow: 0.06
   debugHitDuration: 0.25
-  debugUnbalancedDuration: 0.6
   knockdownDuration: 1.2
   pushReach: 0.9
