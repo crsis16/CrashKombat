@@ -93,6 +93,43 @@ namespace CrashKombat.Characters.Tests
             Assert.AreEqual(anchor.position, (charged ? dash : normal).transform.position);
         }
 
+        [TestCase(1)]
+        [TestCase(2)]
+        public void IncreasingPushReachWorksForEitherPlayerAgainstDistantCharge(int sourceId)
+        {
+            root = new GameObject("Push reach integration test");
+            tuning = ScriptableObject.CreateInstance<CharacterTuning>();
+            config = ScriptableObject.CreateInstance<BCombatConfig>();
+            tuning.pushReach = .5f;
+            var first = Actor(1);
+            var second = Actor(2);
+            second.Machine.CommitPosition(new Vector2(1.2f, 0f));
+            var source = sourceId == 1 ? first : second;
+            var target = sourceId == 1 ? second : first;
+            coordinator = new CombatCoordinator(config);
+            coordinator.Bind(new[] { first, second });
+            source.Machine.Step(0f, new[] {
+                new CharacterInputEvent(CharacterButton.Attack, true, 0),
+                new CharacterInputEvent(CharacterButton.Attack, false, .05)
+            }, .05);
+            source.Machine.Step(tuning.pushStartup + .001f);
+            target.Machine.Step(0f, new[] {
+                new CharacterInputEvent(CharacterButton.Attack, true, 0),
+                new CharacterInputEvent(CharacterButton.Attack, false, tuning.fullChargeTime)
+            }, tuning.fullChargeTime);
+
+            coordinator.BeginStep(.02f);
+            coordinator.ResolveStep(.02f);
+            Assert.AreEqual(0f, coordinator.GetState(target.Machine.PlayerId).Balance);
+
+            tuning.pushReach = .9f;
+            coordinator.BeginStep(.02f);
+            coordinator.ResolveStep(.02f);
+            Assert.AreEqual(config.shortBalanceDamage, coordinator.GetState(target.Machine.PlayerId).Balance);
+            Assert.AreEqual(0f, coordinator.GetState(sourceId).Balance);
+            Assert.AreEqual(CharacterState.Recovering, source.Machine.State);
+        }
+
         [TearDown]
         public void TearDown()
         {

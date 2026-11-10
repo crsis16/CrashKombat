@@ -5812,23 +5812,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   world: {fileID: 422847162}
   shakeRoot: {fileID: 2059067468}
-  audioSource: {fileID: 0}
   flashOverlay: {fileID: 0}
-  particleAnchor: {fileID: 0}
-  playerAnchors: []
   hitParticles: {fileID: 7221658546913176428}
   chargedHitParticles: {fileID: 7221658546913176427}
-  clashParticles: {fileID: 0}
-  knockdownParticles: {fileID: 0}
-  grappleParticles: {fileID: 0}
   player1HitAnchor: {fileID: 67359061}
   player2HitAnchor: {fileID: 2113789101}
-  hitClip: {fileID: 0}
-  clashClip: {fileID: 0}
-  knockdownClip: {fileID: 0}
-  grappleClip: {fileID: 0}
-  grapplePressClip: {fileID: 0}
-  whiffClip: {fileID: 0}
+  audioSource: {fileID: 0}
+  backgroundMusicSource: {fileID: 0}
+  backgroundMusicClip: {fileID: 8300000, guid: ca2804d9840063e4f90e664a1ec19644, type: 3}
+  normalPushClip: {fileID: 8300000, guid: 560d24e42f520c54185a15d42aa86551, type: 3}
+  dashClip: {fileID: 8300000, guid: cc253517cd11bea47a8b71f3295a79c8, type: 3}
+  chargeClip: {fileID: 8300000, guid: 6c5609332a8b0c14ca310a5bb15350ae, type: 3}
+  backstepClip: {fileID: 8300000, guid: 4101f250211bf7c4cbb8d209d20ccc6a, type: 3}
+  knockdownClip: {fileID: 8300000, guid: 0733c9aa32bfd3744a565193d33c62fe, type: 3}
+  backgroundMusicVolume: 0.5
   audioVolume: 1
   flashColor: {r: 1, g: 1, b: 1, a: 0.18}
   flashDuration: 0.05
@@ -7320,6 +7317,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2006699383}
   - component: {fileID: 2006699384}
+  - component: {fileID: 2006699385}
   m_Layer: 5
   m_Name: CountDownPanel
   m_TagString: Untagged
@@ -7366,6 +7364,104 @@ MonoBehaviour:
   number2: {fileID: 681800155}
   number1: {fileID: 1043041398}
   fight: {fileID: 2107262902}
+  countDownAudio: {fileID: 8300000, guid: 0729db75fdef76f43823ceb4e8d7ea6c, type: 3}
+  countDownVolume: 1
+--- !u!82 &2006699385
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2006699382}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &2021716576
 GameObject:
   m_ObjectHideFlags: 0

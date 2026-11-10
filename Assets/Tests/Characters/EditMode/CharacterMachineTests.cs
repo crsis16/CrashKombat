@@ -15,6 +15,7 @@ namespace CrashKombat.Characters.Tests
             tuning = ScriptableObject.CreateInstance<CharacterTuning>();
             tuning.longPressThreshold=.2f; tuning.fullChargeTime=1f;
             tuning.pushStartup=.08f; tuning.pushActive=.1f; tuning.pushRecovery=.2f;
+            tuning.pushCooldown=0f;
             tuning.dashMinDistance=2f; tuning.dashMaxDistance=6f;
             tuning.dashMinDuration=.25f; tuning.dashMaxDuration=.5f; tuning.dashRecovery=.2f;
             tuning.dashBrakeDuration=.12f;
@@ -60,6 +61,105 @@ namespace CrashKombat.Characters.Tests
         }
         [Test] public void TapWhoseEdgesShareTimestampIsNotLost()
         { Input(0,E(CharacterButton.Attack,true,0),E(CharacterButton.Attack,false,0)); Assert.AreEqual(CharacterState.Pushing,machine.State); }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PushCooldownAddsShortGapAfterWhiffOrContact(bool contact)
+        {
+            tuning.pushCooldown = .12f;
+            int started = 0;
+            machine.AttackStarted += _ => started++;
+            Input(0, E(CharacterButton.Attack,true,0), E(CharacterButton.Attack,false,0));
+            Assert.AreEqual(.5f, machine.PushCooldownRemaining, .0001f);
+            Advance(.1f);
+            if (contact) machine.ConfirmAttackContact();
+            Advance(.28f);
+            Assert.AreEqual(CharacterState.Idle, machine.State);
+            Assert.AreEqual(.12f, machine.PushCooldownRemaining, .0001f);
+
+            Input(.4, E(CharacterButton.Attack,true,.39), E(CharacterButton.Attack,false,.4));
+            Assert.AreEqual(CharacterState.Idle, machine.State);
+            Assert.AreEqual(0, machine.ActionId);
+            Assert.AreEqual(1, started);
+            Advance(.121f);
+            Assert.AreEqual(CharacterState.Idle, machine.State, "Rejected taps must not fire later");
+            Input(.52, E(CharacterButton.Attack,true,.51), E(CharacterButton.Attack,false,.52));
+            Assert.AreEqual(CharacterState.Pushing, machine.State);
+            Assert.AreEqual(2, started);
+        }
+
+        [Test] public void BufferedShortTapCannotCancelRecoveryOrBypassPushCooldown()
+        {
+            tuning.pushCooldown = .12f;
+            tuning.actionCancelWindow = .06f;
+            Input(0, E(CharacterButton.Attack,true,0), E(CharacterButton.Attack,false,0));
+            Advance(.28f);
+            Input(.30, E(CharacterButton.Attack,true,.29), E(CharacterButton.Attack,false,.30));
+            Advance(.05f);
+            Assert.AreEqual(CharacterState.Pushing, machine.State);
+            Assert.AreEqual(1, machine.ActionId);
+            Advance(.05f);
+            Assert.AreEqual(CharacterState.Idle, machine.State);
+            Advance(.13f);
+            Assert.AreEqual(CharacterState.Idle, machine.State);
+        }
+
+        [Test] public void PushCooldownCannotBeSpentByInputTimestampsOrClearedByFocusLoss()
+        {
+            tuning.pushCooldown = .12f;
+            Input(0, E(CharacterButton.Attack,true,0), E(CharacterButton.Attack,false,0));
+            Advance(.38f);
+            for (int i = 1; i <= 5; i++)
+                Input(i, E(CharacterButton.Attack,true,i), E(CharacterButton.Attack,false,i));
+            machine.ClearInput();
+            Assert.AreEqual(.12f, machine.PushCooldownRemaining, .0001f);
+            Assert.AreEqual(CharacterState.Idle, machine.State);
+            machine.Reset(Vector2.zero);
+            Assert.AreEqual(0f, machine.PushCooldownRemaining);
+            Input(6, E(CharacterButton.Attack,true,6), E(CharacterButton.Attack,false,6));
+            Assert.AreEqual(CharacterState.Pushing, machine.State);
+        }
+
+        [Test] public void PushCooldownAllowsMovementAndBackstep()
+        {
+            tuning.pushCooldown = .12f;
+            Input(0, E(CharacterButton.Attack,true,0), E(CharacterButton.Attack,false,0));
+            Advance(.38f);
+            Input(.39, E(CharacterButton.Right,true,.39));
+            Advance(.02f);
+            Assert.AreEqual(CharacterState.Moving, machine.State);
+            Assert.Greater(machine.Position.x, 0f);
+            Assert.Greater(machine.PushCooldownRemaining, 0f);
+            Input(.42, E(CharacterButton.Backstep,true,.42));
+            Assert.AreEqual(CharacterState.Backstepping, machine.State);
+        }
+
+        [Test] public void PushCooldownAllowsBufferedChargeAndDash()
+        {
+            tuning.pushCooldown = .12f;
+            Input(0, E(CharacterButton.Attack,true,0), E(CharacterButton.Attack,false,0));
+            Advance(.33f);
+            Input(.33, E(CharacterButton.Attack,true,.33));
+            Assert.AreEqual(CharacterState.AttackPending, machine.State);
+            Input(.54, E(CharacterButton.Attack,false,.54));
+            Assert.Greater(machine.PushCooldownRemaining, 0f);
+            Assert.AreEqual(CharacterState.Dashing, machine.State);
+        }
+
+        [Test] public void PushCooldownPersistsThroughHitAndDoesNotBlockGrapplePresses()
+        {
+            tuning.pushCooldown = .12f;
+            Input(0, E(CharacterButton.Attack,true,0), E(CharacterButton.Attack,false,0));
+            machine.ApplyReaction(CharacterState.Hit, Vector2.zero, .1f);
+            Advance(.1f);
+            Assert.AreEqual(.4f, machine.PushCooldownRemaining, .0001f);
+            machine.EnterGrapple();
+            int presses = 0;
+            machine.GrappleAttackPressed += _ => presses++;
+            Input(.11, E(CharacterButton.Attack,true,.11));
+            Assert.AreEqual(1, presses);
+            Assert.AreEqual(CharacterState.Grappling, machine.State);
+        }
         [TestCase(.199,CharacterState.Pushing)]
         [TestCase(.2,CharacterState.Dashing)]
         [TestCase(1.2,CharacterState.Dashing)]

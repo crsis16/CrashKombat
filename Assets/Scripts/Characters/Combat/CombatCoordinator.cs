@@ -84,7 +84,7 @@ namespace CrashKombat.Combat
             {
                 if (leftAttacks)
                     resolver.ResolveAttackPair(leftState, rightState);
-                else if (rightAttacks)
+                if (rightAttacks)
                     resolver.ResolveAttackPair(rightState, leftState);
             }
             finally

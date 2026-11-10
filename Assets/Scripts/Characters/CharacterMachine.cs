@@ -32,6 +32,7 @@ namespace CrashKombat.Characters
         public int ActionId { get; private set; }
         public float AttackStrength { get; private set; }
         public float BackstepCooldown { get; private set; }
+        public float PushCooldownRemaining { get; private set; }
         public bool ControlsEnabled { get; private set; } = true;
         public bool IsHoldingKnockdownPose { get; private set; }
         private bool holdKnockdownAtEnd;
@@ -242,8 +243,20 @@ namespace CrashKombat.Characters
 
         private void BeginPush()
         {
-            ClearAttackBuffer(); ClearDirectionBuffer(); bufferedBackstepAt = double.NegativeInfinity;
+            ClearAttackBuffer();
+            if (PushCooldownRemaining > 0f)
+            {
+                // Reject this tap instead of storing a delayed attack. Charging remains available.
+                if (State == CharacterState.AttackPending || State == CharacterState.Charging)
+                    ChangeState(MoveDirection == 0 ? CharacterState.Idle : CharacterState.Moving);
+                DecisionLogged?.Invoke("Push rejected: cooldown");
+                return;
+            }
+            ClearDirectionBuffer(); bufferedBackstepAt = double.NegativeInfinity;
             actionDirection = Facing; AttackStrength = 0;
+            // Contact recovery and tail cancels must not shorten the minimum repeat interval.
+            PushCooldownRemaining = tuning.pushCooldown > 0f
+                ? tuning.pushStartup + tuning.pushActive + tuning.pushRecovery + tuning.pushCooldown : 0f;
             ChangeState(CharacterState.Pushing, tuning.pushStartup + tuning.pushActive + tuning.pushRecovery);
             ActionId = ++nextActionId; AttackStarted?.Invoke(ActionId); ClearTaps();
         }
@@ -269,6 +282,8 @@ namespace CrashKombat.Characters
 
         private void Integrate(float dt)
         {
+            // Use simulation slices: input timestamps and hitstop cannot spend cooldown time.
+            PushCooldownRemaining = Mathf.Max(0f, PushCooldownRemaining - dt);
             if (State == CharacterState.Moving) Position += Vector2.right * ((MoveDirection != 0 ? MoveDirection : transientMoveDirection) * tuning.moveSpeed * dt);
             else if (State == CharacterState.Dashing) Position += Vector2.right * (actionDirection * dashSpeed * dt);
             else if (State == CharacterState.Backstepping)
@@ -342,7 +357,8 @@ namespace CrashKombat.Characters
                 bool released = bufferedAttackReleased;
                 double releaseTime = bufferedAttackReleaseAt;
                 ClearAttackBuffer();
-                if (valid && !requireAttackRelease)
+                bool shortTap = released && releaseTime - pressTime < tuning.longPressThreshold - 0.000001;
+                if (valid && !requireAttackRelease && (!shortTap || PushCooldownRemaining <= 0f))
                 {
                     attackDownAt = inputNow; // Recovery time never grants free charge.
                     ClearTaps();
@@ -409,6 +425,10 @@ namespace CrashKombat.Characters
         {
             if (!CanCancelTail || StateRemaining > CancelWindow + 0.000001f) return false;
             bool hasAttack = AttackBufferRemaining > 0f && !requireAttackRelease;
+            if (hasAttack && bufferedAttackReleased &&
+                bufferedAttackReleaseAt - bufferedAttackAt < tuning.longPressThreshold - 0.000001 &&
+                PushCooldownRemaining > 0f)
+                hasAttack = false;
             bool hasDirection = MoveDirection != 0 || BufferRemaining(bufferedDirectionAt, tuning.directionBufferTime) > 0f ||
                 BackstepCooldown <= 0f && BufferRemaining(bufferedBackstepAt, tuning.directionBufferTime) > 0f;
             if (!hasAttack && !hasDirection) return false;
@@ -485,7 +505,7 @@ namespace CrashKombat.Characters
             ClearInput(); requireAttackRelease = false;
             holdKnockdownAtEnd = IsHoldingKnockdownPose = false;
             ControlsEnabled = true;
-            BackstepCooldown = 0; Position = spawn; Velocity = Vector2.zero;
+            BackstepCooldown = PushCooldownRemaining = 0; Position = spawn; Velocity = Vector2.zero;
             forcedVelocity = grappleMotion = Vector2.zero;
             AttackStrength = 0; LastInputLatency = 0; ChangeState(CharacterState.Idle); ActionId = 0;
             // Reset the presentation clock even if the character was already idle.

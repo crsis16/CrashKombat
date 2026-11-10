@@ -158,7 +158,9 @@ namespace CrashKombat.Combat
                 return events;
             }
 
-            bool defenderAttacks = defender.attackActive;
+            // A distant push can reach a charging opponent before the charge makes body contact.
+            // Only resolve a clash when both attacks can actually reach their opponent.
+            bool defenderAttacks = defender.attackActive && IsInReach(defender, attacker);
             if (defenderAttacks)
             {
                 defenderState.BeginAttack(defender.attackId);
@@ -622,7 +624,12 @@ namespace CrashKombat.Combat
                 return false;
 
             float contactDistance = Mathf.Max(0f, attacker.bodyRadius) + Mathf.Max(0f, defender.bodyRadius);
-            return Vector2.Distance(attacker.position, defender.position) <= contactDistance + 0.001f;
+            // Push Reach measures from the attacker's center to the extended hand.
+            // Touching the near edge of the target's body is sufficient for a hit.
+            float reach = attacker.attackKind == BAttackKind.Short
+                ? Mathf.Max(contactDistance, Mathf.Max(0f, attacker.attackReach) + Mathf.Max(0f, defender.bodyRadius))
+                : contactDistance;
+            return Vector2.Distance(attacker.position, defender.position) <= reach + 0.001f;
         }
 
         private BCombatEvent Raise(BCombatEvent combatEvent)
