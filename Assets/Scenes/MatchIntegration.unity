@@ -832,7 +832,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 2
   m_TargetDisplay: 0
 --- !u!224 &142418871
 RectTransform:
@@ -2904,7 +2904,7 @@ RectTransform:
   m_GameObject: {fileID: 681800151}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2006699383}
@@ -3315,7 +3315,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &824292432
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3333,7 +3333,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -124.7, y: 30.4}
+  m_AnchoredPosition: {x: -124.7, y: 20}
   m_SizeDelta: {x: 75, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &824292433
@@ -4484,7 +4484,7 @@ RectTransform:
   m_GameObject: {fileID: 1043041394}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2006699383}
@@ -5286,7 +5286,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 121.1, y: 30.4}
+  m_AnchoredPosition: {x: 121.1, y: 20}
   m_SizeDelta: {x: 75, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1196158320
@@ -6168,11 +6168,11 @@ MonoBehaviour:
   - player: {fileID: 7221658546913176437}
     root: {fileID: 824292432}
     fill: {fileID: 204394120}
-    headOffset: {x: -0.35, y: 2.5, z: 0}
+    headOffset: {x: -0.35, y: 1, z: 0}
   - player: {fileID: 2600080507714142642}
     root: {fileID: 1196158319}
     fill: {fileID: 265085842}
-    headOffset: {x: 0.35, y: 2.5, z: 0}
+    headOffset: {x: 0.35, y: 1, z: 0}
 --- !u!114 &1503203739
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6496,7 +6496,7 @@ RectTransform:
   m_GameObject: {fileID: 1585330257}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2006699383}
@@ -6619,14 +6619,14 @@ MonoBehaviour:
   roundDuration: 60
   timerText: {fileID: 220726868}
   resultText: {fileID: 835519410}
-  resultArt: {fileID: 1201636691}
-  player1WinArt: {fileID: 21300000, guid: 9cfae8cba2054c0d8f6d68f7df5c4660, type: 3}
-  player2WinArt: {fileID: 21300000, guid: 91347e80f6ed4a6586e549a5d6f5d464, type: 3}
   resultGroup: {fileID: 1201636690}
   restartButton: {fileID: 693705688}
   countdownPanel: {fileID: 2006699384}
   ringOutFallDistance: 3
   ringOutSortingOrder: -11
+  resultArt: {fileID: 1201636691}
+  player1WinArt: {fileID: 21300000, guid: 9cfae8cba2054c0d8f6d68f7df5c4660, type: 3}
+  player2WinArt: {fileID: 21300000, guid: 91347e80f6ed4a6586e549a5d6f5d464, type: 3}
   showDebugScore: 0
 --- !u!114 &1585644020
 MonoBehaviour:
@@ -7759,7 +7759,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &2107262901
 RectTransform:
   m_ObjectHideFlags: 0
@@ -7777,7 +7777,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 175, y: 100}
+  m_SizeDelta: {x: 300, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!95 &2107262902
 Animator:
@@ -8827,10 +8827,10 @@ SceneRoots:
   m_Roots:
   - {fileID: 2059067468}
   - {fileID: 1809496716}
-  - {fileID: 7221658546913176426}
-  - {fileID: 2600080507714142631}
   - {fileID: 422847163}
   - {fileID: 142418871}
+  - {fileID: 7221658546913176426}
+  - {fileID: 2600080507714142631}
   - {fileID: 155166987}
   - {fileID: 854703822}
   - {fileID: 1605334557}
