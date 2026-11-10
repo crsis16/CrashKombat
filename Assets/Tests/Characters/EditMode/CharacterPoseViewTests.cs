@@ -30,6 +30,7 @@ namespace CrashKombat.Characters.Tests
             tuning = ScriptableObject.CreateInstance<CharacterTuning>();
             tuning.longPressThreshold = .2f;
             tuning.pushStartup = .08f; tuning.pushActive = .1f; tuning.pushRecovery = .2f;
+            tuning.pushCooldown = 0f;
             tuning.actionCancelWindow = .06f;
             machine = new CharacterMachine(playerId, tuning, Vector2.zero);
             typeof(CharacterActor).GetProperty("Machine").SetValue(actor, machine);

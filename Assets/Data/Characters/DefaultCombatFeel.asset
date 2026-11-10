@@ -15,8 +15,8 @@ MonoBehaviour:
   shortChargeThreshold: 0.17
   maxChargeTime: 0.85
   clashTolerance: 0.1
-  shortBalanceDamage: 15
-  fullChargeBalanceDamage: 35
+  shortBalanceDamage: 12
+  fullChargeBalanceDamage: 30
   shortReach: 0
   fullChargeReach: 0
   baseKnockback: 0.35

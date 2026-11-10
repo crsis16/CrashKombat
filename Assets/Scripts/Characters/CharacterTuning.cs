@@ -11,6 +11,8 @@ namespace CrashKombat.Characters
         [Min(0.001f)] public float pushStartup = 0.07f;//推手前摇
         [Min(0.001f)] public float pushActive = 0.10f;//推手有效时间
         [Min(0.001f)] public float pushRecovery = 0.16f;//推手后摇
+        [Tooltip("普通推手的额外出招间隔。两次推手起手至少间隔前摇+有效时间+后摇+此值；0关闭限制。不锁移动、闪避或蓄力冲撞。")]
+        [Min(0f)] public float pushCooldown = 0.12f;
         [Min(0.001f)] public float cancelRecovery = 0.08f;//取消蓄力后的恢复时间
         [Min(0)] public float dashMinDistance = 0.6f;//最低蓄力时的冲撞距离
         [Min(0)] public float dashMaxDistance = 3f;//满蓄力时的冲撞距离
@@ -31,6 +33,7 @@ namespace CrashKombat.Characters
         [Min(0f)] public float actionCancelWindow = 0.06f;//动作后段可取消窗口
         [Min(0.01f)] public float debugHitDuration = 0.25f;//调试按钮注入受击的持续时间
         [Min(0.01f)] public float knockdownDuration = 1.20f;//倒地持续时间
+        [Tooltip("普通推手从角色中心到伸出手掌的世界距离；手掌碰到对方身体边缘即可命中。冲撞仍需身体接触。")]
         [Min(0)] public float pushReach = 0.90f;
 
         public void Validate()
@@ -41,6 +44,7 @@ namespace CrashKombat.Characters
             pushStartup = Mathf.Max(0.001f, pushStartup);
             pushActive = Mathf.Max(0.001f, pushActive);
             pushRecovery = Mathf.Max(0.001f, pushRecovery);
+            pushCooldown = Mathf.Max(0f, pushCooldown);
             cancelRecovery = Mathf.Max(0.001f, cancelRecovery);
             dashMinDistance = Mathf.Max(0, dashMinDistance);
             dashMaxDistance = Mathf.Max(dashMinDistance, dashMaxDistance);

@@ -18,6 +18,7 @@ MonoBehaviour:
   pushStartup: 0.07
   pushActive: 0.1
   pushRecovery: 0.16
+  pushCooldown: 0.12
   cancelRecovery: 0.08
   dashMinDistance: 0.6
   dashMaxDistance: 3

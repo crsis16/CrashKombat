@@ -113,7 +113,7 @@ public sealed class BCombatResolverTests
     }
 
     [Test]
-    public void AttackDoesNotHitBeforeBodiesTouch()
+    public void ChargeDoesNotHitBeforeBodiesTouch()
     {
         config.protectionDuration = 0f;
         config.shortBalanceDamage = config.maxBalance;
@@ -125,6 +125,7 @@ public sealed class BCombatResolverTests
         Assert.That(target.IsDangerous, Is.True);
 
         attacker.attackId = 2;
+        attacker.attackKind = BAttackKind.Charge;
         attacker.attackStrength = 1f;
         defender.position.x = 0.75f;
         int hits = 0, knockdowns = 0;
@@ -152,6 +153,77 @@ public sealed class BCombatResolverTests
 
         Assert.That(resolver.GetOrCreateState(2).Balance, Is.EqualTo(35f).Within(0.001f));
         Assert.That(resolver.GetOrCreateState(2).IsDefeated, Is.False);
+    }
+
+    [TestCase(1, 1.15f, true)]
+    [TestCase(1, 1.16f, false)]
+    [TestCase(2, -1.15f, true)]
+    [TestCase(2, -1.16f, false)]
+    [TestCase(1, -0.7f, false)]
+    [TestCase(2, 0.7f, false)]
+    public void ShortPushUsesHandReachAndTargetBodyEdge(int sourceId, float targetX, bool shouldHit)
+    {
+        var attacker = Snapshot(sourceId, 0f, true, 1, 0f, .9f);
+        int targetId = sourceId == 1 ? 2 : 1;
+        var defender = Snapshot(targetId, targetX, false, 0, 0f, 0f);
+
+        resolver.ResolveAttackPair(attacker, defender);
+
+        Assert.That(resolver.GetOrCreateState(targetId).Balance,
+            Is.EqualTo(shouldHit ? config.shortBalanceDamage : 0f));
+    }
+
+    [TestCase(0f)]
+    [TestCase(-1f)]
+    public void ShortPushStillHitsAtBodyContactWithZeroOrNegativeReach(float reach)
+    {
+        resolver.ResolveAttackPair(Snapshot(1, 0f, true, 1, 0f, reach),
+            Snapshot(2, .5f, false, 0, 0f, 0f));
+
+        Assert.That(resolver.GetOrCreateState(2).Balance, Is.EqualTo(config.shortBalanceDamage));
+    }
+
+    [Test]
+    public void IncreasingShortPushReachMakesPreviouslyDistantTargetHittableOnce()
+    {
+        var attacker = Snapshot(1, 0f, true, 1, 0f, .5f);
+        var defender = Snapshot(2, 1.1f, false, 0, 0f, 0f);
+        resolver.ResolveAttackPair(attacker, defender);
+        Assert.That(resolver.GetOrCreateState(2).Balance, Is.Zero);
+
+        attacker.attackReach = .9f;
+        resolver.ResolveAttackPair(attacker, defender);
+        resolver.ResolveAttackPair(attacker, defender);
+        Assert.That(resolver.GetOrCreateState(2).Balance, Is.EqualTo(config.shortBalanceDamage));
+    }
+
+    [Test]
+    public void ShortPushCanHitChargeBeforeContactWithoutBeingOverpowered()
+    {
+        var attacker = Snapshot(1, 0f, true, 1, 0f, .9f);
+        var defender = Snapshot(2, 1.1f, true, 2, 1f, 10f);
+
+        resolver.ResolveAttackPair(attacker, defender);
+        resolver.ResolveAttackPair(defender, attacker);
+
+        Assert.That(resolver.GetOrCreateState(2).Balance, Is.EqualTo(config.shortBalanceDamage));
+        Assert.That(resolver.GetOrCreateState(1).Balance, Is.Zero);
+    }
+
+    [Test]
+    public void ShortPushesOnlyClashWhenBothPlayersAreInReach()
+    {
+        var left = Snapshot(1, 0f, true, 1, 0f, .5f);
+        var right = Snapshot(2, 1.1f, true, 2, 0f, .9f);
+        int clashes = 0;
+        resolver.EventRaised += value => { if (value.type == BCombatEventType.ClashEven) clashes++; };
+
+        resolver.ResolveAttackPair(left, right);
+        resolver.ResolveAttackPair(right, left);
+
+        Assert.That(resolver.GetOrCreateState(1).Balance, Is.EqualTo(config.shortBalanceDamage));
+        Assert.That(resolver.GetOrCreateState(2).Balance, Is.Zero);
+        Assert.That(clashes, Is.Zero);
     }
 
     [Test]
