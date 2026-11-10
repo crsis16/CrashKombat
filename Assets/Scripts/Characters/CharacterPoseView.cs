@@ -9,6 +9,8 @@ namespace CrashKombat.Characters
         [SerializeField] private Transform visual;
         [SerializeField] private Transform arrow;
         [SerializeField] private Transform chargeBar;
+        [SerializeField] private Transform chargeFill;
+        private SpriteRenderer chargeFillRenderer;
         [SerializeField] private Animator animator;
         [Header("Big Launch: flight, landing and bounce")]
         [SerializeField] private BigLaunchMotion bigLaunch = new BigLaunchMotion();
@@ -204,7 +206,16 @@ namespace CrashKombat.Characters
                 s.State == CharacterState.KnockedDown ? bigLaunch.HeightAt(launchTime) : 0, 0);
             UpdateLandings(s, launchTime);
             if (arrow) arrow.localScale = new Vector3(s.Facing * 0.5f, 0.18f, 1);
-            if (chargeBar) chargeBar.localScale = new Vector3(Mathf.Max(0.01f, s.Charge01), 0.08f, 1);
+            if (chargeFill)
+            {
+                float amount = Mathf.Clamp01(s.Charge01);
+                if (!chargeFillRenderer) chargeFillRenderer = chargeFill.GetComponent<SpriteRenderer>();
+                if (chargeFillRenderer) chargeFillRenderer.enabled = amount > 0f;
+                // Keep the frame fixed and grow the yellow fill from its left edge.
+                chargeFill.localScale = new Vector3(0.9f * amount, 0.56f, 1f);
+                chargeFill.localPosition = new Vector3(-7.8795f * (1f - amount), 0f, 0f);
+            }
+            else if (chargeBar) chargeBar.localScale = new Vector3(Mathf.Max(0.01f, s.Charge01), 0.08f, 1);
         }
 
         private void UpdateLandings(CharacterSnapshot snapshot, float time)
