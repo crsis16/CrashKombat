@@ -12,11 +12,16 @@ public enum MatchItemType
 
 public sealed class MatchItemSystem : MonoBehaviour
 {
+    private const float SpawnPadWorldY = 0.26f;
+    private const float PickupFloatHeight = 0.95f;
+
     private sealed class Pickup
     {
         public MatchItemType Type;
         public GameObject Root;
+        public GameObject PadRoot;
         public Vector2 Position;
+        public float Phase;
     }
 
     private sealed class Effects
@@ -28,6 +33,7 @@ public sealed class MatchItemSystem : MonoBehaviour
 
     private readonly List<Pickup> pickups = new List<Pickup>();
     private readonly Dictionary<string, Sprite[]> actionFrames = new Dictionary<string, Sprite[]>();
+    private Sprite spawnPadSprite;
     private CharacterWorld world;
     private CharacterActor[] actors;
     private SpriteRenderer arena;
@@ -88,6 +94,8 @@ public sealed class MatchItemSystem : MonoBehaviour
         if (!spawned && timeRemaining <= windowDuration)
             SpawnPair();
 
+        UpdatePickupMotion();
+
         if (pickups.Count == 0)
             return;
 
@@ -100,6 +108,7 @@ public sealed class MatchItemSystem : MonoBehaviour
 
             pickups.RemoveAt(i);
             if (pickup.Root) Destroy(pickup.Root);
+            if (pickup.PadRoot) Destroy(pickup.PadRoot);
             ItemCollected?.Invoke(collector, pickup.Type);
             return;
         }
@@ -126,18 +135,47 @@ public sealed class MatchItemSystem : MonoBehaviour
             return actionFrames[path];
         }
 
-        int frameWidth = strip.width / 6;
         Sprite[] frames = new Sprite[6];
-        for (int i = 0; i < frames.Length; i++)
+        if (type == MatchItemType.WaterGun)
         {
-            frames[i] = Sprite.Create(
-                strip,
-                new Rect(i * frameWidth, 0, frameWidth, strip.height),
-                new Vector2(0.5f, 0.5f),
-                365f,
-                0,
-                SpriteMeshType.Tight);
-            frames[i].name = System.IO.Path.GetFileName(path) + "_" + i;
+            // Water-gun poses overlap the equal-width grid, so crop each silhouette at its actual bounds.
+            int[] starts = playerId == 1
+                ? new[] { 0, 344, 704, 1045, 1490, 1815 }
+                : new[] { 0, 361, 704, 1045, 1490, 1815 };
+            int[] ends = { 344, 689, 1010, 1487, 1815, 2172 };
+            int[] anchors = playerId == 1
+                ? new[] { 180, 508, 840, 1190, 1647, 1993 }
+                : new[] { 170, 505, 840, 1190, 1650, 2000 };
+
+            for (int i = 0; i < frames.Length; i++)
+            {
+                int start = Mathf.RoundToInt(starts[i] * strip.width / 2172f);
+                int end = Mathf.RoundToInt(ends[i] * strip.width / 2172f);
+                float pivotX = Mathf.Clamp01((anchors[i] * strip.width / 2172f - start) / (end - start));
+                frames[i] = Sprite.Create(
+                    strip,
+                    new Rect(start, 0, end - start, strip.height),
+                    new Vector2(pivotX, 0.5f),
+                    365f,
+                    0,
+                    SpriteMeshType.FullRect);
+                frames[i].name = System.IO.Path.GetFileName(path) + "_" + i;
+            }
+        }
+        else
+        {
+            int frameWidth = strip.width / frames.Length;
+            for (int i = 0; i < frames.Length; i++)
+            {
+                frames[i] = Sprite.Create(
+                    strip,
+                    new Rect(i * frameWidth, 0, frameWidth, strip.height),
+                    new Vector2(0.5f, 0.5f),
+                    365f,
+                    0,
+                    SpriteMeshType.Tight);
+                frames[i].name = System.IO.Path.GetFileName(path) + "_" + i;
+            }
         }
         actionFrames[path] = frames;
         return frames;
@@ -186,25 +224,19 @@ public sealed class MatchItemSystem : MonoBehaviour
         }
 
         spawned = true;
-        float leftFoot = actors[0] && actors[0].Motor
-            ? actors[0].Motor.BodyBounds.min.y
-            : leftBoundary.position.y;
-        float rightFoot = actors[1] && actors[1].Motor
-            ? actors[1].Motor.BodyBounds.min.y
-            : rightBoundary.position.y;
-        pickupY = (leftFoot + rightFoot) * 0.5f + 0.65f;
+        pickupY = SpawnPadWorldY + PickupFloatHeight;
         float inset = Mathf.Min(1.15f, (rightBoundary.position.x - leftBoundary.position.x) * 0.2f);
 
         MatchItemType leftType = MakeRandomType();
         MatchItemType rightType = MakeRandomType();
-        CreatePickup(leftType, leftBoundary.position.x + inset, pickupY, "Left");
-        CreatePickup(rightType, rightBoundary.position.x - inset, pickupY, "Right");
+        CreatePickup(leftType, leftBoundary.position.x + inset, SpawnPadWorldY, "Left");
+        CreatePickup(rightType, rightBoundary.position.x - inset, SpawnPadWorldY, "Right");
         Debug.Log($"Spawned item pair: left={leftType}, right={rightType}.");
     }
 
     private static MatchItemType MakeRandomType() => (MatchItemType)UnityEngine.Random.Range(0, 3);
 
-    private void CreatePickup(MatchItemType type, float x, float y, string side)
+    private void CreatePickup(MatchItemType type, float x, float padY, string side)
     {
         string asset = type switch
         {
@@ -219,14 +251,40 @@ public sealed class MatchItemSystem : MonoBehaviour
             return;
         }
 
+        if (!spawnPadSprite)
+            spawnPadSprite = Resources.Load<Sprite>("Items/SpawnPad");
+
+        GameObject padRoot = null;
+        if (spawnPadSprite)
+        {
+            padRoot = new GameObject("ItemSpawnPad_" + side);
+            padRoot.transform.position = new Vector3(x, padY, 0f);
+            padRoot.transform.localScale = Vector3.one * 0.12f;
+            SpriteRenderer padRenderer = padRoot.AddComponent<SpriteRenderer>();
+            padRenderer.sprite = spawnPadSprite;
+            padRenderer.sortingLayerID = arena ? arena.sortingLayerID : 0;
+            padRenderer.sortingOrder = arena ? arena.sortingOrder + 1 : 0;
+        }
+        else
+        {
+            Debug.LogError("Missing item spawn pad: Assets/Resources/Items/SpawnPad.png");
+        }
+
         GameObject root = new GameObject("ItemPickup_" + side + "_" + type);
-        root.transform.position = new Vector3(x, y, 0f);
+        root.transform.position = new Vector3(x, pickupY, 0f);
         root.transform.localScale = Vector3.one * 0.0875f;
         SpriteRenderer renderer = root.AddComponent<SpriteRenderer>();
         renderer.sprite = sprite;
         renderer.sortingLayerID = arena ? arena.sortingLayerID : 0;
         renderer.sortingOrder = arena ? arena.sortingOrder + 2 : 0;
-        pickups.Add(new Pickup { Type = type, Root = root, Position = root.transform.position });
+        pickups.Add(new Pickup
+        {
+            Type = type,
+            Root = root,
+            PadRoot = padRoot,
+            Position = root.transform.position,
+            Phase = UnityEngine.Random.Range(0f, Mathf.PI * 2f)
+        });
     }
 
     private CharacterActor FindCollector(Vector2 pickupPosition)
@@ -266,6 +324,18 @@ public sealed class MatchItemSystem : MonoBehaviour
         ApplyModifiers();
     }
 
+    private void UpdatePickupMotion()
+    {
+        float time = Time.unscaledTime;
+        foreach (Pickup pickup in pickups)
+        {
+            if (!pickup.Root) continue;
+            float y = pickupY + Mathf.Sin(time * 2.5f + pickup.Phase) * 0.12f;
+            pickup.Root.transform.position = new Vector3(pickup.Position.x, y, 0f);
+            pickup.Position = pickup.Root.transform.position;
+        }
+    }
+
     private void ApplyModifiers()
     {
         if (actors == null || actors.Length != 2)
@@ -295,7 +365,10 @@ public sealed class MatchItemSystem : MonoBehaviour
     private void RemovePickups()
     {
         foreach (Pickup pickup in pickups)
+        {
             if (pickup.Root) Destroy(pickup.Root);
+            if (pickup.PadRoot) Destroy(pickup.PadRoot);
+        }
         pickups.Clear();
     }
 
